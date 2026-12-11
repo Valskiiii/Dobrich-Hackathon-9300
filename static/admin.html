@@ -7,9 +7,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=17" />
-  <link rel="stylesheet" href="/static/admin.css?v=17" />
-  <link rel="stylesheet" href="/static/tickets.css?v=17" />
+  <link rel="stylesheet" href="/static/styles.css?v=18" />
+  <link rel="stylesheet" href="/static/admin.css?v=18" />
+  <link rel="stylesheet" href="/static/tickets.css?v=18" />
 </head>
 <body class="admin-body">
   <div class="bg-glow" aria-hidden="true"></div>
@@ -93,18 +93,45 @@
 
       <hr class="import-divider" />
 
+      <div class="bookmarklet-box">
+        <div class="bookmarklet-head">
+          <div>
+            <h3 class="scrape-title">Бърз импорт от Facebook</h3>
+            <p class="scrape-sub">
+              Плъзни бутона в лентата с отметки. След това, докато си във
+              Facebook, отвори публикацията и го натисни — текстът се копира
+              готов за поставяне тук.
+            </p>
+          </div>
+        </div>
+        <div class="bookmarklet-row">
+          <a class="bookmarklet-link" id="bookmarkletLink" href="#" draggable="true">
+            📌 Вземи поста
+          </a>
+          <button class="btn btn-ghost" id="copyBookmarkletBtn" type="button">
+            Копирай кода
+          </button>
+        </div>
+        <p class="bookmarklet-hint" id="bookmarkletHint">
+          Плъзни „Вземи поста“ в лентата с отметки на браузъра.
+        </p>
+      </div>
+
+      <hr class="import-divider" />
+
       <p class="admin-hint">
-        Копирай текста на публикацията от Facebook и го постави тук. Приложението
-        ще разпознае <strong>дата, място, цена и категория</strong> автоматично.
-        После преглеждаш и коригираш, преди да публикуваш.
+        Постави текста на публикацията по-долу. За <strong>няколко поста
+        наведнъж</strong> ги раздели с <code>---</code> на собствен ред.
+        Приложението ще разпознае <strong>дата, място, цена и категория</strong>
+        автоматично.
       </p>
 
       <div class="import-layout">
         <div class="import-input">
           <label class="field">
-            <span>Текст на публикацията</span>
+            <span>Текст на публикацията(ите)</span>
             <textarea id="importText" rows="14"
-                      placeholder="Постави тук текста от Facebook поста…&#10;&#10;Напр.:&#10;Добрич Джаз Фест 2026&#10;Заповядайте на 15 декември от 19:00 ч.&#10;Летен театър, Добрич&#10;Вход: 15 лв"></textarea>
+                      placeholder="Постави тук текста от Facebook поста…&#10;&#10;За няколко поста раздели с --- на собствен ред:&#10;&#10;Добрич Джаз Фест 2026&#10;15 декември от 19:00 ч.&#10;Летен театър&#10;Вход: 15 лв&#10;---&#10;Коледен базар&#10;20 декември от 10:00&#10;Площад Свобода&#10;Безплатно"></textarea>
           </label>
           <div class="import-actions">
             <button class="btn btn-primary" id="parseBtn" type="button">Разпознай</button>
@@ -123,6 +150,21 @@
             </button>
             <button class="btn btn-ghost" id="importEditBtn" type="button">
               Прегледай и коригирай
+            </button>
+          </div>
+        </div>
+
+        <div class="import-result" id="batchResult" hidden>
+          <h3 class="import-result-title">
+            Разпознати постове: <span id="batchCount">0</span>
+          </h3>
+          <div class="batch-list" id="batchList"></div>
+          <div class="import-actions">
+            <button class="btn btn-primary" id="batchPublishBtn" type="button">
+              Публикувай избраните
+            </button>
+            <button class="btn btn-ghost" id="batchClearBtn" type="button">
+              Изчисти
             </button>
           </div>
         </div>
@@ -250,6 +292,6 @@
     </div>
   </div>
 
-  <script src="/static/admin.js?v=17"></script>
+  <script src="/static/admin.js?v=18"></script>
 </body>
 </html>

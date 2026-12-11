@@ -192,6 +192,37 @@
 			"type": "shell",
 			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _ship2.py",
 			"group": "test"
+		},
+		{
+			"label": "Test batch API",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _test_batch.py",
+			"group": "test"
+		},
+		{
+			"label": "Serve app 5",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _serve.py",
+			"isBackground": true,
+			"group": "test"
+		},
+		{
+			"label": "Cleanup test events",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _cleanup_test.py",
+			"group": "test"
+		},
+		{
+			"label": "CI local",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _ci_local.py",
+			"group": "test"
+		},
+		{
+			"label": "Ship batch import",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _ship_batch.py",
+			"group": "test"
 		}
 	]
 }

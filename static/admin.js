@@ -12,6 +12,7 @@ const state = {
   editingId: null,
   editingTicketId: null,
   parsed: null,
+  batch: null,
   search: "",
 };
 
@@ -545,17 +546,171 @@ async function parsePost() {
   btn.textContent = "Разпознава…";
 
   try {
-    const parsed = await api("/api/admin/parse-post", {
-      method: "POST",
-      body: JSON.stringify({ text }),
-    });
-    renderParsed(parsed);
+    // Ако има разделител на собствен ред → пакетен режим.
+    const isBatch = /^\s*---\s*$/m.test(text);
+
+    if (isBatch) {
+      const result = await api("/api/admin/parse-batch", {
+        method: "POST",
+        body: JSON.stringify({ text, separator: "---" }),
+      });
+      renderBatch(result);
+    } else {
+      const parsed = await api("/api/admin/parse-post", {
+        method: "POST",
+        body: JSON.stringify({ text }),
+      });
+      el("batchResult").hidden = true;
+      renderParsed(parsed);
+    }
   } catch (err) {
     alert(err.message);
   } finally {
     btn.disabled = false;
     btn.textContent = "Разпознай";
   }
+}
+
+/* --------------------------- Пакетен импорт --------------------------- */
+
+function renderBatch(result) {
+  state.batch = result.items.map((item) => ({ ...item, selected: true }));
+
+  el("importResult").hidden = true;
+  el("batchResult").hidden = false;
+  el("batchCount").textContent = String(result.total);
+
+  el("batchList").innerHTML = state.batch
+    .map((item, i) => {
+      const p = item.parsed;
+      const when = p.start ? fmtDateTime(p.start) : "без дата";
+      const warn =
+        p.warnings && p.warnings.length
+          ? `<span class="warn">⚠ ${p.warnings.length}</span>`
+          : "";
+      return `
+        <label class="batch-item ${item.selected ? "" : "is-off"}" data-batch="${i}">
+          <input type="checkbox" ${item.selected ? "checked" : ""} data-batch-toggle="${i}" />
+          <div class="batch-item-body">
+            <p class="batch-item-title">${escapeHtml(p.title || "Без заглавие")}</p>
+            <div class="batch-item-meta">
+              <span>${escapeHtml(when)}</span>
+              <span>${escapeHtml(p.category || "Друго")}</span>
+              ${p.venue ? `<span>${escapeHtml(p.venue)}</span>` : ""}
+              ${p.price ? `<span>${escapeHtml(p.price)}</span>` : ""}
+              ${warn}
+            </div>
+          </div>
+        </label>`;
+    })
+    .join("");
+
+  el("batchList").querySelectorAll("[data-batch-toggle]").forEach((box) => {
+    box.addEventListener("change", (e) => {
+      const i = Number(e.target.dataset.batchToggle);
+      state.batch[i].selected = e.target.checked;
+      e.target.closest(".batch-item").classList.toggle("is-off", !e.target.checked);
+    });
+  });
+}
+
+function batchToPayload(item) {
+  const p = item.parsed;
+  return {
+    title: p.title || "Без заглавие",
+    description: p.description || "",
+    category: p.category || "Друго",
+    start: p.start || new Date().toISOString(),
+    end: p.end || null,
+    venue: p.venue || "",
+    address: p.address || "",
+    price: p.price || null,
+    organizer: p.organizer || "",
+    source_url: p.source_url || "",
+    image_url: null,
+    tags: p.tags || [],
+  };
+}
+
+async function publishBatch() {
+  const chosen = (state.batch || []).filter((i) => i.selected);
+  if (!chosen.length) {
+    alert("Избери поне един пост.");
+    return;
+  }
+  if (!confirm(`Да публикувам ли ${chosen.length} събития?`)) return;
+
+  const btn = el("batchPublishBtn");
+  btn.disabled = true;
+  btn.textContent = "Публикува…";
+
+  try {
+    const result = await api("/api/admin/publish-batch", {
+      method: "POST",
+      body: JSON.stringify({ events: chosen.map(batchToPayload) }),
+    });
+
+    const parts = [`Публикувани: ${result.created}`];
+    if (result.skipped) parts.push(`пропуснати дубликати: ${result.skipped}`);
+    parts.push(`общо в сайта: ${result.total_events}`);
+    alert(parts.join(" · "));
+
+    el("importText").value = "";
+    el("batchResult").hidden = true;
+    state.batch = null;
+    await loadEvents();
+    renderStats();
+  } catch (err) {
+    alert(err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Публикувай избраните";
+  }
+}
+
+/* ---------------------------- Bookmarklet ---------------------------- */
+
+function buildBookmarklet() {
+  // Изпълнява се в страницата на Facebook: взима най-дългия текст от
+  // публикациите и го копира в клипборда, готов за поставяне в /admin.
+  const code = `(function(){
+  var arts=document.querySelectorAll('[role="article"]');
+  var best="",bestLen=0;
+  for(var i=0;i<arts.length;i++){
+    var t=(arts[i].innerText||"").trim();
+    if(t.length>bestLen){bestLen=t.length;best=t;}
+  }
+  if(!best){best=(document.body.innerText||"").trim();}
+  if(!best){alert("Не намерих текст на публикация.");return;}
+  var done=function(){alert("Копирано ("+best.length+" знака).\\nПостави го в /admin → Импорт.");};
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(best).then(done).catch(function(){
+      window.prompt("Копирай текста (Ctrl+C):",best);
+    });
+  }else{
+    window.prompt("Копирай текста (Ctrl+C):",best);
+  }
+})();`;
+
+  const href = "javascript:" + encodeURIComponent(code);
+  const link = el("bookmarkletLink");
+  if (link) link.setAttribute("href", href);
+  return href;
+}
+
+function initBookmarklet() {
+  const href = buildBookmarklet();
+
+  el("copyBookmarkletBtn").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(href);
+      el("bookmarkletHint").textContent =
+        "Кодът е копиран. Създай отметка в браузъра и постави кода като адрес.";
+    } catch {
+      el("bookmarkletHint").textContent =
+        "Неуспешно копиране — плъзни бутона „Вземи поста“ в лентата с отметки.";
+    }
+  });
 }
 
 function parsedToPayload(parsed) {
@@ -697,6 +852,13 @@ async function init() {
 
   el("parseBtn").addEventListener("click", parsePost);
   el("scrapeBtn").addEventListener("click", scrapeEvents);
+  el("batchPublishBtn").addEventListener("click", publishBatch);
+  el("batchClearBtn").addEventListener("click", () => {
+    el("importText").value = "";
+    el("batchResult").hidden = true;
+    state.batch = null;
+  });
+  initBookmarklet();
   el("clearImportBtn").addEventListener("click", () => {
     el("importText").value = "";
     el("importResult").hidden = true;

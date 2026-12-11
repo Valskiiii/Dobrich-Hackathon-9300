@@ -175,6 +175,40 @@ class ParsedEventOut(BaseModel):
 
 
 # ---------------------------------------------------------------------- #
+# Пакетен импорт (няколко поста наведнъж)
+# ---------------------------------------------------------------------- #
+class ParseBatchRequest(BaseModel):
+    """Няколко поста, разделени с `---` на отделен ред."""
+
+    text: str = Field(min_length=1, max_length=200000)
+    separator: str = Field(default="---", max_length=20)
+
+
+class ParsedBatchItem(BaseModel):
+    index: int
+    raw_preview: str = ""
+    parsed: ParsedEventOut
+
+
+class ParseBatchResponse(BaseModel):
+    total: int = 0
+    items: list[ParsedBatchItem] = Field(default_factory=list)
+
+
+class PublishBatchRequest(BaseModel):
+    """Публикува избраните разпознати събития."""
+
+    events: list[EventInput] = Field(min_length=1, max_length=100)
+
+
+class PublishBatchResponse(BaseModel):
+    created: int = 0
+    skipped: int = 0
+    total_events: int = 0
+    ids: list[str] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------------- #
 # Скрейп от visit.dobrich.bg
 # ---------------------------------------------------------------------- #
 class ScrapeRequest(BaseModel):

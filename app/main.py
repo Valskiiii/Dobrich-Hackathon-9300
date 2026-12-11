@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import secrets
 from datetime import datetime
 from pathlib import Path
@@ -21,8 +22,13 @@ from .models import (
     EventInput,
     EventListResponse,
     LoginRequest,
+    ParsedBatchItem,
     ParsedEventOut,
+    ParseBatchRequest,
+    ParseBatchResponse,
     ParsePostRequest,
+    PublishBatchRequest,
+    PublishBatchResponse,
     RegisterRequest,
     ScrapeRequest,
     ScrapeResult,
@@ -414,6 +420,96 @@ def admin_parse_post(
         tags=parsed.tags,
         confidence=parsed.confidence,
         warnings=parsed.warnings,
+    )
+
+
+def _split_posts(text: str, separator: str) -> list[str]:
+    """Разделя текста на отделни постове по разделител на собствен ред."""
+    sep = (separator or "---").strip()
+    if not sep:
+        return [text.strip()] if text.strip() else []
+
+    # Разделителят трябва да е на собствен ред (с произволен отстъп).
+    pattern = rf"(?m)^\s*{re.escape(sep)}\s*$"
+    parts = re.split(pattern, text)
+    return [p.strip() for p in parts if p.strip()]
+
+
+@app.post("/api/admin/parse-batch", response_model=ParseBatchResponse)
+def admin_parse_batch(
+    payload: ParseBatchRequest, _: dict = Depends(auth.require_admin)
+) -> ParseBatchResponse:
+    """Разпознава много постове наведнъж.
+
+    Постовете се разделят с `---` на собствен ред. Нищо не се публикува —
+    връща се списък с разпознатите полета, които админът преглежда.
+    """
+    posts = _split_posts(payload.text, payload.separator)
+    items: list[ParsedBatchItem] = []
+
+    for index, post in enumerate(posts):
+        parsed = parse_post(post)
+        preview = " ".join(post.split())[:120]
+        items.append(
+            ParsedBatchItem(
+                index=index,
+                raw_preview=preview,
+                parsed=ParsedEventOut(
+                    title=parsed.title,
+                    description=parsed.description,
+                    category=parsed.category,
+                    start=parsed.start,
+                    end=parsed.end,
+                    venue=parsed.venue,
+                    address=parsed.address,
+                    price=parsed.price,
+                    organizer=parsed.organizer,
+                    source_url=parsed.source_url,
+                    tags=parsed.tags,
+                    confidence=parsed.confidence,
+                    warnings=parsed.warnings,
+                ),
+            )
+        )
+
+    return ParseBatchResponse(total=len(items), items=items)
+
+
+@app.post("/api/admin/publish-batch", response_model=PublishBatchResponse)
+def admin_publish_batch(
+    payload: PublishBatchRequest, user: dict = Depends(auth.require_admin)
+) -> PublishBatchResponse:
+    """Публикува избраните разпознати събития наведнъж.
+
+    Дубликатите се пропускат: събитие със същото заглавие и начален час
+    вече в базата не се създава повторно.
+    """
+    existing = {(e.title.strip().lower(), e.start) for e in db.list_events()}
+    created_ids: list[str] = []
+    skipped = 0
+
+    for item in payload.events:
+        key = (item.title.strip().lower(), item.start)
+        if key in existing:
+            skipped += 1
+            continue
+
+        event = Event(
+            id=f"evt-{secrets.token_hex(6)}",
+            is_placeholder=False,
+            posted_at=datetime.now(),
+            **item.model_dump(),
+        )
+        db.save_event(event, created_by=user["id"])
+        existing.add(key)
+        created_ids.append(event.id)
+
+    _load_index()
+    return PublishBatchResponse(
+        created=len(created_ids),
+        skipped=skipped,
+        total_events=len(index.events),
+        ids=created_ids,
     )
 
 

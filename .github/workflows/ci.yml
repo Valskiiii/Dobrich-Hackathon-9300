@@ -108,9 +108,61 @@ jobs:
               assert client.get(f"/api/events/{event_id}").json()["title"] == "CI заявка"
               assert client.get("/api/admin/tickets/stats").json()["approved"] == 1
 
+              # --- пакетен импорт ---
+              batch_text = (
+                  "Добрич Джаз Фест 2026\n"
+                  "15 декември от 19:00 ч.\n"
+                  "Летен театър\n"
+                  "Вход: 15 лв\n"
+                  "---\n"
+                  "Коледен базар\n"
+                  "20 декември 2026 от 10:00\n"
+                  "Площад Свобода\n"
+                  "Безплатно\n"
+              )
+              parsed = client.post(
+                  "/api/admin/parse-batch",
+                  json={"text": batch_text, "separator": "---"},
+              )
+              assert parsed.status_code == 200, parsed.text
+              assert parsed.json()["total"] == 2
+              items = parsed.json()["items"]
+              assert items[0]["parsed"]["title"] == "Добрич Джаз Фест 2026"
+              assert items[0]["parsed"]["price"] == "15 лв"
+              assert items[1]["parsed"]["price"] == "Безплатно"
+
+              payload = []
+              for item in items:
+                  p = item["parsed"]
+                  payload.append(
+                      {
+                          "title": p["title"],
+                          "description": p["description"] or "",
+                          "category": p["category"] or "Друго",
+                          "start": p["start"] or "2027-01-01T18:00:00",
+                          "end": p["end"],
+                          "venue": p["venue"] or "",
+                          "address": p["address"] or "",
+                          "price": p["price"],
+                          "organizer": p["organizer"] or "",
+                          "source_url": p["source_url"] or "",
+                          "image_url": None,
+                          "tags": p["tags"] or [],
+                      }
+                  )
+              published = client.post("/api/admin/publish-batch", json={"events": payload})
+              assert published.status_code == 200, published.text
+              assert published.json()["created"] == 2
+
+              # повторно публикуване → пропуска дубликатите
+              again = client.post("/api/admin/publish-batch", json={"events": payload})
+              assert again.json()["created"] == 0
+              assert again.json()["skipped"] == 2
+
               # Скрейпът е само за админи (не викаме реалния сайт в CI).
               client.post("/api/auth/logout")
               assert client.post("/api/admin/scrape", json={}).status_code == 401
+              assert client.post("/api/admin/parse-batch", json={"text": "x"}).status_code == 401
 
-              print("OK: auth + тикети работят, събитие", event_id, "публикувано")
+              print("OK: auth + тикети + пакетен импорт работят")
           PY
