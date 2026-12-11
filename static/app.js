@@ -239,7 +239,7 @@ function eventCard(ev) {
     <p class="card-desc">${escapeHtml(ev.description)}</p>
     <div class="card-meta">
       <div class="meta-row">${iconSvg("clock")}<span>${rel ? rel + " · " : ""}${fmtTime(start)}</span></div>
-      <div class="meta-row">${iconSvg("pin")}<span>${escapeHtml(ev.venue || ev.address || "—")}</span></div>
+      <div class="meta-row">${iconSvg("pin")}<span>${escapeHtml(ev.venue || ev.address || "Добрич")}</span></div>
     </div>
     <div class="card-foot">
       <span class="price ${free ? "" : "paid"}">${escapeHtml(ev.price || "Безплатно")}</span>
@@ -292,10 +292,42 @@ function renderMeta() {
 
 /* ------------------------------ Modal ------------------------------ */
 
+/** Адрес за търсене в Google Maps: място + адрес + град.
+ *
+ *  Ако събитието няма нито място, нито адрес, връщаме града — така всяко
+ *  събитие има карта (поне центъра на Добрич), вместо празно място.
+ */
+function mapQuery(ev) {
+  const parts = [ev.venue, ev.address].filter(Boolean);
+  if (!parts.length) return "Добрич, България";
+  const q = parts.join(", ");
+  // Ако адресът вече съдържа града, не го дублираме.
+  return /добрич/i.test(q) ? q : `${q}, Добрич`;
+}
+
+/** Има ли събитието конкретно място (а не само града)? */
+function hasExactPlace(ev) {
+  return Boolean((ev.venue || "").trim() || (ev.address || "").trim());
+}
+
+/** Линк към Google Maps (търсене по име на място). */
+function mapLink(ev) {
+  const q = mapQuery(ev);
+  return q ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}` : "";
+}
+
+/** Embed URL за карта без API ключ. */
+function mapEmbed(ev) {
+  const q = mapQuery(ev);
+  return q ? `https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=16&output=embed` : "";
+}
+
 function openModal(ev) {
   const start = parseDate(ev.start);
   const end = parseDate(ev.end);
   const free = isFree(ev.price);
+  const embed = mapEmbed(ev);
+  const link = mapLink(ev);
 
   el("modalBody").innerHTML = `
     <div class="modal-hero">
@@ -338,8 +370,37 @@ function openModal(ev) {
       </div>
     </div>
 
+    ${
+      embed
+        ? `<div class="modal-map">
+             <div class="modal-map-head">
+               <span class="modal-map-title">📍 Как да стигна</span>
+               <a class="modal-map-link" href="${escapeHtml(link)}" target="_blank" rel="noopener">
+                 Отвори в Google Maps ↗
+               </a>
+             </div>
+             ${
+               hasExactPlace(ev)
+                 ? ""
+                 : `<p class="modal-map-note">
+                      За това събитие няма посочен точен адрес — картата показва центъра на Добрич.
+                    </p>`
+             }
+             <div class="modal-map-frame">
+               <iframe
+                 src="${escapeHtml(embed)}"
+                 title="Карта: ${escapeHtml(ev.venue || ev.address || "Добрич")}"
+                 loading="lazy"
+                 referrerpolicy="no-referrer-when-downgrade"
+                 allowfullscreen></iframe>
+             </div>
+           </div>`
+        : ""
+    }
+
     <div class="modal-actions">
       ${ev.source_url ? `<a class="btn btn-primary" href="${escapeHtml(ev.source_url)}" target="_blank" rel="noopener">Отвори в Facebook</a>` : ""}
+      ${link ? `<a class="btn btn-ghost" href="${escapeHtml(link)}" target="_blank" rel="noopener">Маршрут</a>` : ""}
       <button class="btn btn-ghost" data-close type="button">Затвори</button>
     </div>
   `;
