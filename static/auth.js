@@ -134,12 +134,22 @@ async function init() {
     /* офлайн — оставяме формата */
   }
 
-  // Проверка дали Google е включен (от 401 отговор не идва; питаме health-а).
+  // Проверка дали Google е включен.
   try {
     const res = await fetch("/api/auth/google-status");
     if (res.ok) {
       const data = await res.json();
-      if (!data.enabled) el("googleNote").hidden = false;
+      if (!data.enabled) {
+        el("googleNote").hidden = false;
+        const btn = el("googleBtn");
+        btn.classList.add("disabled");
+        btn.setAttribute("aria-disabled", "true");
+        btn.removeAttribute("href");
+        btn.addEventListener("click", (e) => {
+          e.preventDefault();
+          showAlert("Входът с Google още не е конфигуриран. Използвай имейл и парола.");
+        });
+      }
     }
   } catch {
     /* ignore */
