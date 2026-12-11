@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=3" />
+  <link rel="stylesheet" href="/static/styles.css?v=7" />
 </head>
 <body>
   <div class="bg-glow" aria-hidden="true"></div>
@@ -27,6 +27,7 @@
           <span class="dot"></span> плейсхолдър данни
         </span>
         <a class="btn btn-ghost" id="adminLink" href="/admin" hidden>Админ табло</a>
+        <a class="btn btn-ghost" id="submitLink" href="/submit" hidden>Предложи събитие</a>
         <a class="btn btn-ghost" id="loginLink" href="/login">Вход</a>
         <div class="user-menu" id="userMenu" hidden>
           <button class="user-chip" id="userChip" type="button" aria-haspopup="true" aria-expanded="false">
@@ -34,6 +35,7 @@
             <span class="user-email" id="userEmail"></span>
           </button>
           <div class="user-dropdown" id="userDropdown" hidden>
+            <a href="/submit" id="dropdownSubmit">Предложи събитие</a>
             <a href="/admin" id="dropdownAdmin" hidden>Админ табло</a>
             <button id="logoutBtn" type="button">Изход</button>
           </div>
@@ -147,6 +149,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=3"></script>
+  <script src="/static/app.js?v=7"></script>
 </body>
 </html>

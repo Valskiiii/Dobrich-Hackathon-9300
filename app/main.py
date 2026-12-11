@@ -21,6 +21,10 @@ from .models import (
     LoginRequest,
     RegisterRequest,
     StatsResponse,
+    TicketInput,
+    TicketOut,
+    TicketReviewRequest,
+    TicketStats,
     UserOut,
 )
 from .placeholder_data import build_placeholder_events
@@ -276,6 +280,147 @@ def google_callback(
 
 
 # ---------------------------------------------------------------------- #
+# Тикети (заявки за събития)
+# ---------------------------------------------------------------------- #
+def _ticket_out(ticket: dict) -> TicketOut:
+    user = db.get_user_by_id(ticket["user_id"])
+    return TicketOut(
+        **{k: v for k, v in ticket.items() if k != "user_id"},
+        user_id=ticket["user_id"],
+        user_email=user["email"] if user else None,
+    )
+
+
+@app.post("/api/tickets", response_model=TicketOut, status_code=201)
+def create_ticket(payload: TicketInput, user: dict = Depends(auth.require_user)) -> TicketOut:
+    """Потребител подава заявка за добавяне на събитие."""
+    ticket = db.create_ticket(user["id"], payload.model_dump())
+    return _ticket_out(ticket)
+
+
+@app.get("/api/tickets/mine", response_model=list[TicketOut])
+def my_tickets(user: dict = Depends(auth.require_user)) -> list[TicketOut]:
+    """Собствените заявки на влезлия потребител."""
+    return [_ticket_out(t) for t in db.list_tickets(user_id=user["id"])]
+
+
+@app.get("/api/tickets/{ticket_id}", response_model=TicketOut)
+def get_ticket(ticket_id: str, user: dict = Depends(auth.require_user)) -> TicketOut:
+    ticket = db.get_ticket(ticket_id)
+    if not ticket:
+        raise HTTPException(status_code=404, detail="Заявката не е намерена")
+    if ticket["user_id"] != user["id"] and not user.get("is_admin"):
+        raise HTTPException(status_code=403, detail="Няма достъп до тази заявка")
+    return _ticket_out(ticket)
+
+
+# --- Админ: преглед и одобрение ---------------------------------------- #
+@app.get("/api/admin/tickets", response_model=list[TicketOut])
+def admin_list_tickets(
+    status: str | None = Query(None, pattern="^(pending|approved|rejected)$"),
+    _: dict = Depends(auth.require_admin),
+) -> list[TicketOut]:
+    return [_ticket_out(t) for t in db.list_tickets(status=status)]
+
+
+@app.get("/api/admin/tickets/stats", response_model=TicketStats)
+def admin_ticket_stats(_: dict = Depends(auth.require_admin)) -> TicketStats:
+    return TicketStats(
+        pending=db.count_tickets("pending"),
+        approved=db.count_tickets("approved"),
+        rejected=db.count_tickets("rejected"),
+        total=db.count_tickets(),
+    )
+
+
+@app.put("/api/admin/tickets/{ticket_id}", response_model=TicketOut)
+def admin_update_ticket(
+    ticket_id: str, payload: TicketInput, _: dict = Depends(auth.require_admin)
+) -> TicketOut:
+    """Админ редактира заявката, преди да я одобри."""
+    ticket = db.get_ticket(ticket_id)
+    if not ticket:
+        raise HTTPException(status_code=404, detail="Заявката не е намерена")
+    if ticket["status"] != "pending":
+        raise HTTPException(
+            status_code=400, detail="Могат да се редактират само чакащи заявки"
+        )
+    updated = db.update_ticket(ticket_id, payload.model_dump())
+    return _ticket_out(updated)  # type: ignore[arg-type]
+
+
+@app.post("/api/admin/tickets/{ticket_id}/approve", response_model=TicketOut)
+def admin_approve_ticket(
+    ticket_id: str,
+    payload: TicketReviewRequest | None = None,
+    user: dict = Depends(auth.require_admin),
+) -> TicketOut:
+    """Одобрява заявката и създава публично събитие от нея."""
+    ticket = db.get_ticket(ticket_id)
+    if not ticket:
+        raise HTTPException(status_code=404, detail="Заявката не е намерена")
+    if ticket["status"] == "approved":
+        raise HTTPException(status_code=400, detail="Заявката вече е одобрена")
+
+    event = Event(
+        id=f"evt-{secrets.token_hex(6)}",
+        title=ticket["title"],
+        description=ticket["description"],
+        category=ticket["category"],
+        start=ticket["start"],
+        end=ticket["end"],
+        venue=ticket["venue"],
+        address=ticket["address"],
+        price=ticket["price"],
+        organizer=ticket["organizer"],
+        source_url=ticket["source_url"],
+        image_url=ticket["image_url"],
+        tags=ticket["tags"],
+        posted_at=datetime.now(),
+        is_placeholder=False,
+    )
+    db.save_event(event, created_by=ticket["user_id"])
+    _load_index()
+
+    updated = db.review_ticket(
+        ticket_id,
+        status="approved",
+        reviewed_by=user["id"],
+        note=payload.note if payload else None,
+        event_id=event.id,
+    )
+    return _ticket_out(updated)  # type: ignore[arg-type]
+
+
+@app.post("/api/admin/tickets/{ticket_id}/reject", response_model=TicketOut)
+def admin_reject_ticket(
+    ticket_id: str,
+    payload: TicketReviewRequest | None = None,
+    user: dict = Depends(auth.require_admin),
+) -> TicketOut:
+    ticket = db.get_ticket(ticket_id)
+    if not ticket:
+        raise HTTPException(status_code=404, detail="Заявката не е намерена")
+    if ticket["status"] == "approved":
+        raise HTTPException(status_code=400, detail="Одобрена заявка не може да се откаже")
+
+    updated = db.review_ticket(
+        ticket_id,
+        status="rejected",
+        reviewed_by=user["id"],
+        note=payload.note if payload else None,
+    )
+    return _ticket_out(updated)  # type: ignore[arg-type]
+
+
+@app.delete("/api/admin/tickets/{ticket_id}")
+def admin_delete_ticket(ticket_id: str, _: dict = Depends(auth.require_admin)) -> dict:
+    if not db.delete_ticket(ticket_id):
+        raise HTTPException(status_code=404, detail="Заявката не е намерена")
+    return {"status": "deleted", "id": ticket_id}
+
+
+# ---------------------------------------------------------------------- #
 # Админ API (само за is_admin)
 # ---------------------------------------------------------------------- #
 @app.get("/api/admin/events", response_model=list[Event])
@@ -382,3 +527,8 @@ def serve_login() -> FileResponse:
 @app.get("/admin", include_in_schema=False)
 def serve_admin() -> FileResponse:
     return _page("admin.html")
+
+
+@app.get("/submit", include_in_schema=False)
+def serve_submit() -> FileResponse:
+    return _page("submit.html")

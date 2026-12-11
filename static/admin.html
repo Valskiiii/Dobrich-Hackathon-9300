@@ -7,8 +7,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=2" />
-  <link rel="stylesheet" href="/static/admin.css?v=2" />
+  <link rel="stylesheet" href="/static/styles.css?v=8" />
+  <link rel="stylesheet" href="/static/admin.css?v=8" />
+  <link rel="stylesheet" href="/static/tickets.css?v=8" />
 </head>
 <body class="admin-body">
   <div class="bg-glow" aria-hidden="true"></div>
@@ -43,6 +44,9 @@
 
     <div class="admin-tabs" role="tablist">
       <button class="admin-tab active" data-tab="events" type="button">Събития</button>
+      <button class="admin-tab" data-tab="tickets" type="button">
+        Заявки <span class="ticket-badge-count" id="pendingBadge" hidden>0</span>
+      </button>
       <button class="admin-tab" data-tab="users" type="button">Потребители</button>
     </div>
 
@@ -67,6 +71,29 @@
           <tbody id="eventsBody"></tbody>
         </table>
       </div>
+    </section>
+
+    <!-- ЗАЯВКИ -->
+    <section class="admin-panel" id="panelTickets" hidden>
+      <p class="admin-hint">
+        Потребителите подават заявки за събития. Можеш да <strong>редактираш</strong>
+        заявката преди да я одобриш — така публикуваното събитие ще е коригирано.
+      </p>
+      <div class="ticket-filter" id="ticketFilter">
+        <button class="filter-chip active" data-status="pending" type="button">
+          Чакащи <span class="n" id="countPending">0</span>
+        </button>
+        <button class="filter-chip" data-status="approved" type="button">
+          Одобрени <span class="n" id="countApproved">0</span>
+        </button>
+        <button class="filter-chip" data-status="rejected" type="button">
+          Отказани <span class="n" id="countRejected">0</span>
+        </button>
+        <button class="filter-chip" data-status="" type="button">
+          Всички <span class="n" id="countAll">0</span>
+        </button>
+      </div>
+      <div id="ticketsList"></div>
     </section>
 
     <!-- ПОТРЕБИТЕЛИ -->
@@ -167,6 +194,6 @@
     </div>
   </div>
 
-  <script src="/static/admin.js?v=2"></script>
+  <script src="/static/admin.js?v=8"></script>
 </body>
 </html>

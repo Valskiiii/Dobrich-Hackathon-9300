@@ -93,3 +93,60 @@ class EventInput(BaseModel):
     source_url: str = ""
     image_url: str | None = None
     tags: list[str] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------------- #
+# Тикети (заявки за събития от потребители)
+# ---------------------------------------------------------------------- #
+class TicketInput(BaseModel):
+    """Заявка от потребител за добавяне на събитие."""
+
+    title: str = Field(min_length=2, max_length=200)
+    description: str = ""
+    category: str = "Друго"
+    start: datetime
+    end: datetime | None = None
+    venue: str = ""
+    address: str = ""
+    price: str | None = None
+    organizer: str = ""
+    source_url: str = ""
+    image_url: str | None = None
+    tags: list[str] = Field(default_factory=list)
+
+
+class TicketOut(BaseModel):
+    id: str
+    user_id: str
+    user_email: str | None = None
+    status: str = "pending"
+    title: str
+    description: str = ""
+    category: str = "Друго"
+    start: datetime
+    end: datetime | None = None
+    venue: str = ""
+    address: str = ""
+    price: str | None = None
+    organizer: str = ""
+    source_url: str = ""
+    image_url: str | None = None
+    tags: list[str] = Field(default_factory=list)
+    created_at: datetime | None = None
+    reviewed_at: datetime | None = None
+    reviewed_by: str | None = None
+    review_note: str | None = None
+    event_id: str | None = None
+
+
+class TicketReviewRequest(BaseModel):
+    """Одобрение или отказ на тикет."""
+
+    note: str | None = None
+
+
+class TicketStats(BaseModel):
+    pending: int = 0
+    approved: int = 0
+    rejected: int = 0
+    total: int = 0

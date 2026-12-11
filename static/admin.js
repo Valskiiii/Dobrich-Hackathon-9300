@@ -6,7 +6,11 @@ const state = {
   me: null,
   events: [],
   users: [],
+  tickets: [],
+  ticketStatus: "pending",
+  ticketStats: { pending: 0, approved: 0, rejected: 0, total: 0 },
   editingId: null,
+  editingTicketId: null,
   search: "",
 };
 
@@ -73,6 +77,173 @@ async function loadEvents() {
 async function loadUsers() {
   state.users = await api("/api/admin/users");
   renderUsers();
+}
+
+/* ------------------------------ Тикети ------------------------------ */
+
+const TICKET_STATUS_LABEL = {
+  pending: "чака преглед",
+  approved: "одобрена",
+  rejected: "отказана",
+};
+
+async function loadTickets() {
+  const query = state.ticketStatus ? `?status=${state.ticketStatus}` : "";
+  const [tickets, stats] = await Promise.all([
+    api(`/api/admin/tickets${query}`),
+    api("/api/admin/tickets/stats"),
+  ]);
+  state.tickets = tickets;
+  state.ticketStats = stats;
+  renderTickets();
+  renderTicketStats();
+}
+
+function renderTicketStats() {
+  const s = state.ticketStats;
+  el("countPending").textContent = s.pending;
+  el("countApproved").textContent = s.approved;
+  el("countRejected").textContent = s.rejected;
+  el("countAll").textContent = s.total;
+
+  const badge = el("pendingBadge");
+  badge.textContent = s.pending;
+  badge.hidden = s.pending === 0;
+}
+
+function renderTickets() {
+  const wrap = el("ticketsList");
+
+  if (!state.tickets.length) {
+    wrap.innerHTML = `<div class="admin-empty">Няма заявки в тази категория.</div>`;
+    return;
+  }
+
+  wrap.innerHTML = state.tickets
+    .map((t) => {
+      const isPending = t.status === "pending";
+      return `
+      <article class="ticket-admin-card">
+        <div class="ticket-admin-head">
+          <div>
+            <h3 class="ticket-admin-title">${escapeHtml(t.title)}</h3>
+            <div class="ticket-admin-sub">
+              от <strong>${escapeHtml(t.user_email || "неизвестен")}</strong>
+              · подадена ${fmtDateTime(t.created_at)}
+            </div>
+          </div>
+          <span class="status-pill ${t.status}">${TICKET_STATUS_LABEL[t.status] || t.status}</span>
+        </div>
+
+        ${t.description ? `<p class="ticket-admin-desc">${escapeHtml(t.description)}</p>` : ""}
+
+        <div class="ticket-facts">
+          <div class="ticket-fact"><div class="k">Категория</div><div class="v">${escapeHtml(t.category)}</div></div>
+          <div class="ticket-fact"><div class="k">Начало</div><div class="v">${fmtDateTime(t.start)}</div></div>
+          <div class="ticket-fact"><div class="k">Край</div><div class="v">${t.end ? fmtDateTime(t.end) : "—"}</div></div>
+          <div class="ticket-fact"><div class="k">Място</div><div class="v">${escapeHtml(t.venue || "—")}</div></div>
+          <div class="ticket-fact"><div class="k">Адрес</div><div class="v">${escapeHtml(t.address || "—")}</div></div>
+          <div class="ticket-fact"><div class="k">Цена</div><div class="v">${escapeHtml(t.price || "Безплатно")}</div></div>
+          <div class="ticket-fact"><div class="k">Организатор</div><div class="v">${escapeHtml(t.organizer || "—")}</div></div>
+          <div class="ticket-fact"><div class="k">Тагове</div><div class="v">${(t.tags || []).map((x) => "#" + escapeHtml(x)).join(" ") || "—"}</div></div>
+        </div>
+
+        ${t.review_note ? `<div class="ticket-note">Бележка: ${escapeHtml(t.review_note)}</div>` : ""}
+
+        <div class="ticket-admin-actions">
+          ${
+            isPending
+              ? `
+              <button class="btn btn-approve" data-approve="${t.id}" type="button">Одобри и публикувай</button>
+              <button class="btn btn-ghost" data-edit-ticket="${t.id}" type="button">Редактирай</button>
+              <button class="btn btn-reject" data-reject="${t.id}" type="button">Откажи</button>
+            `
+              : ""
+          }
+          ${
+            t.status === "approved" && t.event_id
+              ? `<span class="ticket-admin-sub">Публикувано като събитие</span>`
+              : ""
+          }
+          <button class="icon-btn danger" data-delete-ticket="${t.id}" type="button">Изтрий</button>
+        </div>
+      </article>`;
+    })
+    .join("");
+
+  wrap.querySelectorAll("[data-approve]").forEach((b) =>
+    b.addEventListener("click", () => approveTicket(b.dataset.approve))
+  );
+  wrap.querySelectorAll("[data-reject]").forEach((b) =>
+    b.addEventListener("click", () => rejectTicket(b.dataset.reject))
+  );
+  wrap.querySelectorAll("[data-edit-ticket]").forEach((b) =>
+    b.addEventListener("click", () => openTicketEdit(b.dataset.editTicket))
+  );
+  wrap.querySelectorAll("[data-delete-ticket]").forEach((b) =>
+    b.addEventListener("click", () => deleteTicket(b.dataset.deleteTicket))
+  );
+}
+
+async function approveTicket(id) {
+  const ticket = state.tickets.find((t) => t.id === id);
+  if (!confirm(`Да одобря ли „${ticket ? ticket.title : id}“ и да го публикувам?`)) return;
+  try {
+    await api(`/api/admin/tickets/${id}/approve`, { method: "POST", body: "{}" });
+    await Promise.all([loadTickets(), loadEvents()]);
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+async function rejectTicket(id) {
+  const note = prompt("Причина за отказа (по избор):");
+  if (note === null) return;
+  try {
+    await api(`/api/admin/tickets/${id}/reject`, {
+      method: "POST",
+      body: JSON.stringify({ note: note.trim() || null }),
+    });
+    await loadTickets();
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+async function deleteTicket(id) {
+  if (!confirm("Да изтрия ли заявката?")) return;
+  try {
+    await api(`/api/admin/tickets/${id}`, { method: "DELETE" });
+    await loadTickets();
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+function openTicketEdit(id) {
+  const t = state.tickets.find((x) => x.id === id);
+  if (!t) return;
+  state.editingTicketId = id;
+  state.editingId = null;
+  el("formAlert").hidden = true;
+  el("modalTitle").textContent = "Редакция на заявка";
+
+  el("fTitle").value = t.title ?? "";
+  el("fDescription").value = t.description ?? "";
+  el("fCategory").value = t.category ?? "Друго";
+  el("fPrice").value = t.price ?? "";
+  el("fStart").value = toLocalInput(t.start);
+  el("fEnd").value = t.end ? toLocalInput(t.end) : "";
+  el("fVenue").value = t.venue ?? "";
+  el("fAddress").value = t.address ?? "";
+  el("fOrganizer").value = t.organizer ?? "";
+  el("fSourceUrl").value = t.source_url ?? "";
+  el("fTags").value = (t.tags ?? []).join(", ");
+
+  el("saveEventBtn").textContent = "Запази и одобри";
+  el("eventModal").hidden = false;
+  document.body.style.overflow = "hidden";
+  el("fTitle").focus();
 }
 
 /* ------------------------------ Рендер ------------------------------ */
@@ -207,8 +378,10 @@ async function deleteEvent(id) {
 
 function openEventModal(id = null) {
   state.editingId = id;
+  state.editingTicketId = null;
   el("formAlert").hidden = true;
   el("modalTitle").textContent = id ? "Редакция на събитие" : "Ново събитие";
+  el("saveEventBtn").textContent = "Запази";
 
   const e = id ? state.events.find((x) => x.id === id) : null;
   el("fTitle").value = e?.title ?? "";
@@ -231,6 +404,7 @@ function openEventModal(id = null) {
 function closeEventModal() {
   el("eventModal").hidden = true;
   document.body.style.overflow = "";
+  state.editingTicketId = null;
 }
 
 async function saveEvent(event) {
@@ -269,19 +443,33 @@ async function saveEvent(event) {
   btn.textContent = "Запазва…";
 
   try {
-    if (state.editingId) {
+    if (state.editingTicketId) {
+      // Редакция на заявка → запазваме и веднага одобряваме.
+      await api(`/api/admin/tickets/${state.editingTicketId}`, {
+        method: "PUT",
+        body: JSON.stringify(payload),
+      });
+      await api(`/api/admin/tickets/${state.editingTicketId}/approve`, {
+        method: "POST",
+        body: "{}",
+      });
+      closeEventModal();
+      await Promise.all([loadTickets(), loadEvents()]);
+    } else if (state.editingId) {
       await api(`/api/admin/events/${state.editingId}`, {
         method: "PUT",
         body: JSON.stringify(payload),
       });
+      closeEventModal();
+      await loadEvents();
     } else {
       await api("/api/admin/events", {
         method: "POST",
         body: JSON.stringify(payload),
       });
+      closeEventModal();
+      await loadEvents();
     }
-    closeEventModal();
-    await loadEvents();
   } catch (err) {
     alertBox.textContent = err.message;
     alertBox.hidden = false;
@@ -299,10 +487,22 @@ function initTabs() {
       document.querySelectorAll(".admin-tab").forEach((t) =>
         t.classList.toggle("active", t === tab)
       );
-      const isEvents = tab.dataset.tab === "events";
-      el("panelEvents").hidden = !isEvents;
-      el("panelUsers").hidden = isEvents;
-      el("newEventBtn").hidden = !isEvents;
+      const name = tab.dataset.tab;
+      el("panelEvents").hidden = name !== "events";
+      el("panelTickets").hidden = name !== "tickets";
+      el("panelUsers").hidden = name !== "users";
+      el("newEventBtn").hidden = name !== "events";
+      if (name === "tickets") loadTickets();
+    });
+  });
+
+  document.querySelectorAll("#ticketFilter .filter-chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      document.querySelectorAll("#ticketFilter .filter-chip").forEach((c) =>
+        c.classList.toggle("active", c === chip)
+      );
+      state.ticketStatus = chip.dataset.status;
+      loadTickets();
     });
   });
 }
@@ -331,7 +531,7 @@ async function init() {
 
   try {
     await loadMe();
-    await Promise.all([loadEvents(), loadUsers()]);
+    await Promise.all([loadEvents(), loadUsers(), loadTickets()]);
     renderStats();
   } catch (err) {
     console.error(err);

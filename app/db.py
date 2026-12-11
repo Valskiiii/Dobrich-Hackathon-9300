@@ -60,6 +60,32 @@ CREATE TABLE IF NOT EXISTS events (
 );
 
 CREATE INDEX IF NOT EXISTS idx_events_start ON events(start);
+
+CREATE TABLE IF NOT EXISTS tickets (
+    id             TEXT PRIMARY KEY,
+    user_id        TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status         TEXT NOT NULL DEFAULT 'pending',
+    title          TEXT NOT NULL,
+    description    TEXT NOT NULL DEFAULT '',
+    category       TEXT NOT NULL DEFAULT 'Друго',
+    start          TEXT NOT NULL,
+    end            TEXT,
+    venue          TEXT NOT NULL DEFAULT '',
+    address        TEXT NOT NULL DEFAULT '',
+    price          TEXT,
+    organizer      TEXT NOT NULL DEFAULT '',
+    source_url     TEXT NOT NULL DEFAULT '',
+    image_url      TEXT,
+    tags           TEXT NOT NULL DEFAULT '[]',
+    created_at     TEXT NOT NULL,
+    reviewed_at    TEXT,
+    reviewed_by    TEXT,
+    review_note    TEXT,
+    event_id       TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_tickets_status ON tickets(status);
+CREATE INDEX IF NOT EXISTS idx_tickets_user ON tickets(user_id);
 """
 
 
@@ -309,4 +335,174 @@ def delete_placeholder_events() -> int:
 def count_events() -> int:
     with connect() as conn:
         row = conn.execute("SELECT COUNT(*) AS n FROM events").fetchone()
+    return int(row["n"])
+
+
+# ---------------------------------------------------------------------- #
+# Тикети (заявки за събития)
+# ---------------------------------------------------------------------- #
+TICKET_STATUSES = ("pending", "approved", "rejected")
+
+
+def _row_to_ticket(row: sqlite3.Row) -> dict[str, Any]:
+    return {
+        "id": row["id"],
+        "user_id": row["user_id"],
+        "status": row["status"],
+        "title": row["title"],
+        "description": row["description"],
+        "category": row["category"],
+        "start": _parse_dt(row["start"]),
+        "end": _parse_dt(row["end"]),
+        "venue": row["venue"],
+        "address": row["address"],
+        "price": row["price"],
+        "organizer": row["organizer"],
+        "source_url": row["source_url"],
+        "image_url": row["image_url"],
+        "tags": json.loads(row["tags"] or "[]"),
+        "created_at": _parse_dt(row["created_at"]),
+        "reviewed_at": _parse_dt(row["reviewed_at"]),
+        "reviewed_by": row["reviewed_by"],
+        "review_note": row["review_note"],
+        "event_id": row["event_id"],
+    }
+
+
+def create_ticket(user_id: str, data: dict[str, Any]) -> dict[str, Any]:
+    ticket_id = f"tkt-{uuid.uuid4().hex[:10]}"
+    start = _parse_dt(data["start"].isoformat()) if data.get("start") else None
+    end = _parse_dt(data["end"].isoformat()) if data.get("end") else None
+
+    with connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO tickets (id, user_id, status, title, description, category, start, end,
+                                 venue, address, price, organizer, source_url, image_url, tags,
+                                 created_at)
+            VALUES (?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                ticket_id,
+                user_id,
+                data["title"],
+                data.get("description", ""),
+                data.get("category", "Друго"),
+                start.isoformat() if start else "",
+                end.isoformat() if end else None,
+                data.get("venue", ""),
+                data.get("address", ""),
+                data.get("price"),
+                data.get("organizer", ""),
+                data.get("source_url", ""),
+                data.get("image_url"),
+                json.dumps(data.get("tags", []), ensure_ascii=False),
+                datetime.now().isoformat(),
+            ),
+        )
+    return get_ticket(ticket_id)  # type: ignore[return-value]
+
+
+def get_ticket(ticket_id: str) -> dict[str, Any] | None:
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM tickets WHERE id = ?", (ticket_id,)).fetchone()
+    return _row_to_ticket(row) if row else None
+
+
+def list_tickets(
+    *, status: str | None = None, user_id: str | None = None
+) -> list[dict[str, Any]]:
+    query = "SELECT * FROM tickets"
+    clauses: list[str] = []
+    params: list[Any] = []
+    if status:
+        clauses.append("status = ?")
+        params.append(status)
+    if user_id:
+        clauses.append("user_id = ?")
+        params.append(user_id)
+    if clauses:
+        query += " WHERE " + " AND ".join(clauses)
+    query += " ORDER BY created_at DESC"
+
+    with connect() as conn:
+        rows = conn.execute(query, params).fetchall()
+    return [_row_to_ticket(r) for r in rows]
+
+
+def update_ticket(ticket_id: str, data: dict[str, Any]) -> dict[str, Any] | None:
+    """Редакция на тикет от админ (преди одобрение)."""
+    fields: list[str] = []
+    params: list[Any] = []
+
+    simple = ("title", "description", "category", "venue", "address", "price",
+              "organizer", "source_url", "image_url")
+    for key in simple:
+        if key in data:
+            fields.append(f"{key} = ?")
+            params.append(data[key])
+
+    if "start" in data and data["start"]:
+        start = _parse_dt(data["start"].isoformat())
+        fields.append("start = ?")
+        params.append(start.isoformat() if start else "")
+    if "end" in data:
+        end = _parse_dt(data["end"].isoformat()) if data["end"] else None
+        fields.append("end = ?")
+        params.append(end.isoformat() if end else None)
+    if "tags" in data:
+        fields.append("tags = ?")
+        params.append(json.dumps(data["tags"], ensure_ascii=False))
+
+    if not fields:
+        return get_ticket(ticket_id)
+
+    params.append(ticket_id)
+    with connect() as conn:
+        cur = conn.execute(
+            f"UPDATE tickets SET {', '.join(fields)} WHERE id = ?", params
+        )
+    return get_ticket(ticket_id) if cur.rowcount else None
+
+
+def review_ticket(
+    ticket_id: str,
+    *,
+    status: str,
+    reviewed_by: str,
+    note: str | None = None,
+    event_id: str | None = None,
+) -> dict[str, Any] | None:
+    if status not in TICKET_STATUSES:
+        raise ValueError(f"Невалиден статус: {status}")
+    with connect() as conn:
+        cur = conn.execute(
+            "UPDATE tickets SET status = ?, reviewed_at = ?, reviewed_by = ?, "
+            "review_note = ?, event_id = ? WHERE id = ?",
+            (
+                status,
+                datetime.now().isoformat(),
+                reviewed_by,
+                note,
+                event_id,
+                ticket_id,
+            ),
+        )
+    return get_ticket(ticket_id) if cur.rowcount else None
+
+
+def delete_ticket(ticket_id: str) -> bool:
+    with connect() as conn:
+        cur = conn.execute("DELETE FROM tickets WHERE id = ?", (ticket_id,))
+    return cur.rowcount > 0
+
+
+def count_tickets(status: str | None = None) -> int:
+    query = "SELECT COUNT(*) AS n FROM tickets"
+    params: list[Any] = []
+    if status:
+        query += " WHERE status = ?"
+        params.append(status)
+    with connect() as conn:
+        row = conn.execute(query, params).fetchone()
     return int(row["n"])

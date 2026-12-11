@@ -446,11 +446,13 @@ async function initAuth() {
     loginLink.hidden = false;
     userMenu.hidden = true;
     adminLink.hidden = true;
+    el("submitLink").hidden = true;
     return;
   }
 
   loginLink.hidden = true;
   userMenu.hidden = false;
+  el("submitLink").hidden = false;
   el("userEmail").textContent = me.email;
   el("userAvatar").textContent = me.email.charAt(0);
   adminLink.hidden = !me.is_admin;

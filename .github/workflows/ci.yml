@@ -70,5 +70,45 @@ jobs:
                   json={"email": "ci@example.com", "password": "cipassword123"},
               ).status_code == 200
 
-              print("OK:", events["total"], "събития,", len(cats), "категории, auth работи")
+              # --- тикети: потребител подава заявка ---
+              assert client.get("/submit").status_code == 200
+              ticket_payload = {
+                  "title": "CI заявка",
+                  "description": "Тест",
+                  "category": "Музика",
+                  "start": "2027-06-01T19:00:00",
+                  "end": None,
+                  "venue": "Зала",
+                  "address": "",
+                  "price": None,
+                  "organizer": "",
+                  "source_url": "",
+                  "image_url": None,
+                  "tags": ["ci"],
+              }
+              created = client.post("/api/tickets", json=ticket_payload)
+              assert created.status_code == 201, created.text
+              ticket_id = created.json()["id"]
+              assert created.json()["status"] == "pending"
+              assert len(client.get("/api/tickets/mine").json()) == 1
+              # обикновен потребител не вижда админ списъка
+              assert client.get("/api/admin/tickets").status_code == 403
+
+              # --- админ одобрява ---
+              from app import db as _db
+
+              admin = _db.get_user_by_email("ci@example.com")
+              _db.set_admin(admin["id"], True)
+
+              assert len(client.get("/api/admin/tickets").json()) == 1
+              assert client.get("/api/admin/tickets/stats").json()["pending"] == 1
+
+              approved = client.post(f"/api/admin/tickets/{ticket_id}/approve", json={})
+              assert approved.status_code == 200, approved.text
+              assert approved.json()["status"] == "approved"
+              event_id = approved.json()["event_id"]
+              assert client.get(f"/api/events/{event_id}").json()["title"] == "CI заявка"
+              assert client.get("/api/admin/tickets/stats").json()["approved"] == 1
+
+              print("OK:", events["total"], "събития,", len(cats), "категории, auth + тикети работят")
           PY

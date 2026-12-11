@@ -1,0 +1,130 @@
+﻿<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Предложи събитие · Добрич Събития</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css?v=8" />
+  <link rel="stylesheet" href="/static/admin.css?v=8" />
+  <link rel="stylesheet" href="/static/tickets.css?v=8" />
+</head>
+<body class="admin-body">
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark">Д</span>
+        <span class="brand-text">
+          <strong>Добрич Събития</strong>
+          <small>предложи събитие</small>
+        </span>
+      </a>
+      <div class="header-actions">
+        <span class="badge" id="userBadge">—</span>
+        <a class="btn btn-ghost" href="/">Към сайта</a>
+        <button class="btn btn-ghost" id="logoutBtn" type="button">Изход</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container admin-main">
+    <div class="admin-head">
+      <div>
+        <h1>Предложи събитие</h1>
+        <p class="admin-sub">
+          Попълни данните и изпрати заявката. Администратор ще я прегледа и ще я
+          публикува, ако е подходяща.
+        </p>
+      </div>
+    </div>
+
+    <div class="ticket-layout">
+      <!-- ФОРМА -->
+      <section class="ticket-card">
+        <div class="auth-alert" id="formAlert" hidden></div>
+        <div class="auth-alert ok" id="successAlert" hidden></div>
+
+        <form id="ticketForm">
+          <div class="form-grid">
+            <label class="field span-2">
+              <span>Заглавие на събитието *</span>
+              <input id="fTitle" required maxlength="200" placeholder="Напр. Добрич Джаз Фест" />
+            </label>
+            <label class="field span-2">
+              <span>Описание</span>
+              <textarea id="fDescription" rows="4"
+                        placeholder="Разкажи накратко какво ще се случи…"></textarea>
+            </label>
+            <label class="field">
+              <span>Категория</span>
+              <select id="fCategory">
+                <option>Музика</option>
+                <option>Театър</option>
+                <option>Изложба</option>
+                <option>Спорт</option>
+                <option>Храна</option>
+                <option>Образование</option>
+                <option>Кино</option>
+                <option>Детски</option>
+                <option>Общност</option>
+                <option selected>Друго</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Цена</span>
+              <input id="fPrice" placeholder="Безплатно / 15 лв" />
+            </label>
+            <label class="field">
+              <span>Начало *</span>
+              <input id="fStart" type="datetime-local" required />
+            </label>
+            <label class="field">
+              <span>Край</span>
+              <input id="fEnd" type="datetime-local" />
+            </label>
+            <label class="field">
+              <span>Място</span>
+              <input id="fVenue" placeholder="Летен театър" />
+            </label>
+            <label class="field">
+              <span>Адрес</span>
+              <input id="fAddress" placeholder="ул. „Независимост“ 1, Добрич" />
+            </label>
+            <label class="field">
+              <span>Организатор</span>
+              <input id="fOrganizer" placeholder="Община Добрич" />
+            </label>
+            <label class="field">
+              <span>Линк към публикация</span>
+              <input id="fSourceUrl" placeholder="https://facebook.com/…" />
+            </label>
+            <label class="field span-2">
+              <span>Тагове (разделени със запетая)</span>
+              <input id="fTags" placeholder="джаз, концерт, на открито" />
+            </label>
+          </div>
+
+          <div class="modal-actions">
+            <button class="btn btn-primary" id="submitBtn" type="submit">Изпрати заявка</button>
+            <a class="btn btn-ghost" href="/">Отказ</a>
+          </div>
+        </form>
+      </section>
+
+      <!-- МОИТЕ ЗАЯВКИ -->
+      <aside class="ticket-side">
+        <h2 class="ticket-side-title">Моите заявки</h2>
+        <div id="myTickets" class="ticket-list">
+          <p class="ticket-empty">Още не си подавал заявки.</p>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <script src="/static/tickets.js?v=8"></script>
+</body>
+</html>
