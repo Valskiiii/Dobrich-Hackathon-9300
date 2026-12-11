@@ -1,13 +1,12 @@
-"""Изтрива helper скриптовете от repo-то и push-ва."""
+"""Финално изчистване на helper скриптовете."""
 
 import subprocess
 from pathlib import Path
 
 root = Path(__file__).resolve().parent
 
-for name in ("_push.py", "_commit.py", "_cleanup.py", "_check.py", "_serve.py", "_fix_admin.py"):
-    subprocess.run(["git", "rm", "--cached", "--ignore-unmatch", name], cwd=root, capture_output=True)
-    (root / name).unlink(missing_ok=True)
+subprocess.run(["git", "rm", "--cached", "--ignore-unmatch", "_push2.py"], cwd=root, capture_output=True)
+(root / "_push2.py").unlink(missing_ok=True)
 
 subprocess.run(["git", "add", "-A"], cwd=root, check=True)
 subprocess.run(
@@ -19,11 +18,14 @@ subprocess.run(
         "user.email=dev@example.com",
         "commit",
         "-m",
-        "Remove temporary helper scripts",
+        "Remove last helper script",
     ],
     cwd=root,
     check=True,
 )
 r = subprocess.run(["git", "push", "origin", "main"], cwd=root, capture_output=True, text=True)
 print(r.stdout, r.stderr)
+print("--- status ---")
 print(subprocess.run(["git", "status", "--short"], cwd=root, capture_output=True, text=True).stdout)
+print("--- files ---")
+print(sorted(p.name for p in root.glob("_*.py")))

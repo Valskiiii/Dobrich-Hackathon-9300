@@ -57,6 +57,12 @@
 			"type": "shell",
 			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _push2.py",
 			"group": "test"
+		},
+		{
+			"label": "Final cleanup",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _final.py",
+			"group": "test"
 		}
 	]
 }
