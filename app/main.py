@@ -59,13 +59,14 @@ def _startup() -> None:
     db.purge_expired_sessions()
     if db.count_events() == 0 and os.environ.get("AUTO_SCRAPE", "1") != "0":
         # Празна база — изтегляме реалните събития от visit.dobrich.bg.
-        # Ако сайтът не отговаря, приложението пак стартира (само без данни).
+        # Всяка грешка тук е некритична: приложението стартира и без данни,
+        # а админът може да ги изтегли после от /admin → Импорт.
         # AUTO_SCRAPE=0 изключва това (ползва се в CI тестовете).
         try:
             for event in fetch_events(limit=100):
                 db.save_event(event)
-        except DobrichSourceError:
-            pass
+        except Exception as exc:  # noqa: BLE001 — стартирането не бива да пада
+            print(f"[startup] изтеглянето от visit.dobrich.bg се провали: {exc}")
     _bootstrap_admin()
     _ensure_default_admin()
     _load_index()

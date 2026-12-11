@@ -89,6 +89,30 @@
 			"type": "shell",
 			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _ship.py",
 			"group": "test"
+		},
+		{
+			"label": "Verify deps",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _verify.py",
+			"group": "test"
+		},
+		{
+			"label": "Verify requirements",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _verify2.py",
+			"group": "test"
+		},
+		{
+			"label": "Verify CI deps",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _verify3.py",
+			"group": "test"
+		},
+		{
+			"label": "Ship deploy fix",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _ship_fix.py",
+			"group": "test"
 		}
 	]
 }

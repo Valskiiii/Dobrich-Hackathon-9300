@@ -13,6 +13,9 @@ services:
         value: "3.12.7"
       - key: COOKIE_SECURE
         value: "1"
+      # Изтегля реалните събития при празна база (при старт).
+      - key: AUTO_SCRAPE
+        value: "1"
       # Попълни в Render Dashboard -> Environment, за да се създаде админ.
       - key: ADMIN_EMAIL
         sync: false
