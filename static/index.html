@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Добрич Събития — всичко на едно място</title>
+  <meta name="description" content="Индекс на събитията в Добрич, събрани от Facebook групи." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark">Д</span>
+        <span class="brand-text">
+          <strong>Добрич Събития</strong>
+          <small>индекс от Facebook групи</small>
+        </span>
+      </a>
+      <div class="header-actions">
+        <span class="badge badge-placeholder" id="sourceBadge" title="Данните са примерни">
+          <span class="dot"></span> плейсхолдър данни
+        </span>
+        <button class="btn btn-ghost" id="reindexBtn" type="button">Обнови индекса</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- HERO -->
+    <section class="hero container">
+      <div class="hero-copy">
+        <p class="eyebrow">Добрич · Добруджа</p>
+        <h1>Всички събития в града,<br /><span class="grad">подредени на едно място</span></h1>
+        <p class="lede">
+          Събираме публикациите от местните Facebook групи, извличаме датите и местата
+          и ги подреждаме, за да намериш какво се случва — за днес, за уикенда или за месеца.
+        </p>
+
+        <form class="search" id="searchForm" role="search">
+          <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 21l-4.35-4.35M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z"
+                  fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+          <input id="searchInput" type="search" placeholder="Търси събитие, място или организатор…"
+                 autocomplete="off" aria-label="Търсене на събития" />
+          <button class="btn btn-primary" type="submit">Търси</button>
+        </form>
+
+        <div class="quick-filters" id="quickFilters">
+          <button class="chip" data-quick="today" type="button">Днес</button>
+          <button class="chip" data-quick="weekend" type="button">Този уикенд</button>
+          <button class="chip" data-quick="week" type="button">Следващите 7 дни</button>
+          <button class="chip" data-quick="free" type="button">Безплатни</button>
+        </div>
+      </div>
+
+      <aside class="hero-stats" aria-label="Обобщение">
+        <div class="stat-card">
+          <span class="stat-value" id="statUpcoming">—</span>
+          <span class="stat-label">предстоящи събития</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-value" id="statWeek">—</span>
+          <span class="stat-label">през следващите 7 дни</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-value" id="statCategories">—</span>
+          <span class="stat-label">категории</span>
+        </div>
+        <div class="stat-card stat-next">
+          <span class="stat-label">следващо събитие</span>
+          <span class="stat-next-title" id="statNext">—</span>
+          <span class="stat-next-when" id="statNextWhen"></span>
+        </div>
+      </aside>
+    </section>
+
+    <!-- FILTERS -->
+    <section class="container filters-bar">
+      <div class="category-chips" id="categoryChips" role="group" aria-label="Категории"></div>
+      <div class="sort-wrap">
+        <label for="sortSelect">Подреди по</label>
+        <select id="sortSelect">
+          <option value="date">дата</option>
+          <option value="title">заглавие</option>
+          <option value="category">категория</option>
+          <option value="newest">най-нови публикации</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- RESULTS -->
+    <section class="container results">
+      <div class="results-head">
+        <h2 id="resultsTitle">Предстоящи събития</h2>
+        <p class="results-meta" id="resultsMeta"></p>
+      </div>
+
+      <div class="grid" id="eventGrid" aria-live="polite"></div>
+
+      <div class="empty" id="emptyState" hidden>
+        <div class="empty-icon">🔍</div>
+        <h3>Няма намерени събития</h3>
+        <p>Опитай с друга дума или премахни филтрите.</p>
+        <button class="btn btn-ghost" id="resetBtn" type="button">Изчисти филтрите</button>
+      </div>
+
+      <div class="load-more-wrap">
+        <button class="btn btn-ghost" id="loadMoreBtn" type="button" hidden>Покажи още</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>
+        <strong>Добрич Събития</strong> · демо с плейсхолдър данни.
+        Реалното извличане от Facebook групи ще бъде добавено скоро.
+      </p>
+      <p class="footer-meta" id="footerMeta"></p>
+    </div>
+  </footer>
+
+  <!-- MODAL -->
+  <div class="modal" id="eventModal" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <button class="modal-close" data-close aria-label="Затвори">✕</button>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

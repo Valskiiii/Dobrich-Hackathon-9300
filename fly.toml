@@ -1,0 +1,22 @@
+# Fly.io конфигурация — https://fly.io/docs/reference/configuration/
+# Стартиране: `fly launch` (или `fly deploy` ако app-ът вече съществува).
+app = "dobrich-events"
+primary_region = "fra"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [http_service.http_checks]
+    [http_service.http_checks.path]
+      path = "/api/health"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

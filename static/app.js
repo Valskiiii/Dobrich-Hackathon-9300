@@ -1,0 +1,438 @@
+/* Добрич Събития — frontend логика */
+
+const API = {
+  events: "/api/events",
+  categories: "/api/categories",
+  stats: "/api/stats",
+  reindex: "/api/reindex",
+};
+
+const PAGE_SIZE = 12;
+
+const state = {
+  query: "",
+  category: null,
+  quick: null,
+  sort: "date",
+  offset: 0,
+  total: 0,
+  items: [],
+  categories: [],
+};
+
+const MONTHS = ["яну", "фев", "мар", "апр", "май", "юни", "юли", "авг", "сеп", "окт", "ное", "дек"];
+const WEEKDAYS = ["нд", "пн", "вт", "ср", "чт", "пт", "сб"];
+
+const el = (id) => document.getElementById(id);
+
+/* ------------------------------ Helpers ------------------------------ */
+
+function parseDate(value) {
+  return value ? new Date(value) : null;
+}
+
+function fmtTime(date) {
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+function fmtDateLong(date) {
+  return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}, ${WEEKDAYS[date.getDay()]} · ${fmtTime(date)}`;
+}
+
+function fmtRange(start, end) {
+  const s = fmtDateLong(start);
+  if (!end) return s;
+  const sameDay = start.toDateString() === end.toDateString();
+  return sameDay ? `${s} – ${fmtTime(end)}` : `${s} – ${fmtDateLong(end)}`;
+}
+
+function relativeDay(date) {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const target = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const diff = Math.round((target - today) / 86400000);
+  if (diff === 0) return "днес";
+  if (diff === 1) return "утре";
+  if (diff === 2) return "вдругиден";
+  if (diff > 0 && diff < 7) return `след ${diff} дни`;
+  return null;
+}
+
+function isFree(price) {
+  if (!price) return true;
+  const p = price.toLowerCase();
+  return p.includes("безплат") || p === "free" || p === "0";
+}
+
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function isoDate(d) {
+  // Локално ISO без timezone, за да не измества сървъра датите.
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+/* ------------------------------ Quick filters ------------------------------ */
+
+function quickRange(quick) {
+  const now = new Date();
+  const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const endOfDay = new Date(startOfDay.getTime() + 86400000 - 1);
+
+  if (quick === "today") {
+    return { date_from: isoDate(startOfDay), date_to: isoDate(endOfDay) };
+  }
+  if (quick === "week") {
+    return { date_from: isoDate(now), date_to: isoDate(new Date(now.getTime() + 7 * 86400000)) };
+  }
+  if (quick === "weekend") {
+    // текущият или следващият уикенд (събота–неделя)
+    const day = now.getDay(); // 0 = нд, 6 = сб
+    let sat;
+    if (day === 6) sat = startOfDay;
+    else if (day === 0) sat = new Date(startOfDay.getTime() - 86400000);
+    else sat = new Date(startOfDay.getTime() + (6 - day) * 86400000);
+    const sunEnd = new Date(sat.getTime() + 2 * 86400000 - 1);
+    return { date_from: isoDate(sat), date_to: isoDate(sunEnd) };
+  }
+  return {};
+}
+
+/* ------------------------------ Data loading ------------------------------ */
+
+async function loadStats() {
+  try {
+    const res = await fetch(API.stats);
+    const data = await res.json();
+    el("statUpcoming").textContent = data.upcoming;
+    el("statWeek").textContent = data.this_week;
+    el("statCategories").textContent = data.categories;
+
+    if (data.next_event) {
+      const d = parseDate(data.next_event.start);
+      el("statNext").textContent = data.next_event.title;
+      el("statNextWhen").textContent = `${relativeDay(d) ?? ""} · ${fmtDateLong(d)}`.replace(/^ · /, "");
+    } else {
+      el("statNext").textContent = "Няма предстоящи";
+      el("statNextWhen").textContent = "";
+    }
+
+    if (data.last_indexed) {
+      const d = parseDate(data.last_indexed);
+      el("footerMeta").textContent = `Индексът е обновен: ${fmtDateLong(d)}`;
+    }
+  } catch (err) {
+    console.error("stats", err);
+  }
+}
+
+async function loadCategories() {
+  try {
+    const res = await fetch(API.categories);
+    state.categories = await res.json();
+    renderCategories();
+  } catch (err) {
+    console.error("categories", err);
+  }
+}
+
+async function loadEvents({ append = false } = {}) {
+  const params = new URLSearchParams();
+  if (state.query) params.set("q", state.query);
+  if (state.category) params.set("category", state.category);
+  if (state.quick === "free") params.set("free_only", "true");
+  else if (state.quick) {
+    const range = quickRange(state.quick);
+    if (range.date_from) params.set("date_from", range.date_from);
+    if (range.date_to) params.set("date_to", range.date_to);
+  }
+  params.set("sort", state.sort);
+  params.set("limit", PAGE_SIZE);
+  params.set("offset", append ? state.offset : 0);
+
+  try {
+    const res = await fetch(`${API.events}?${params}`);
+    const data = await res.json();
+
+    state.total = data.total;
+    if (append) {
+      state.items = state.items.concat(data.items);
+      state.offset += data.items.length;
+    } else {
+      state.items = data.items;
+      state.offset = data.items.length;
+    }
+
+    renderEvents({ append, newItems: data.items });
+    renderMeta();
+  } catch (err) {
+    console.error("events", err);
+  }
+}
+
+/* ------------------------------ Rendering ------------------------------ */
+
+function renderCategories() {
+  const wrap = el("categoryChips");
+  const all = document.createElement("button");
+  all.className = "cat-chip" + (state.category === null ? " active" : "");
+  all.type = "button";
+  all.innerHTML = `Всички <span class="count">${state.categories.reduce((s, c) => s + c.count, 0)}</span>`;
+  all.addEventListener("click", () => {
+    state.category = null;
+    renderCategories();
+    loadEvents();
+  });
+
+  wrap.replaceChildren(all);
+
+  for (const cat of state.categories) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "cat-chip" + (state.category === cat.name ? " active" : "");
+    btn.innerHTML = `${cat.icon} ${escapeHtml(cat.name)} <span class="count">${cat.count}</span>`;
+    btn.addEventListener("click", () => {
+      state.category = state.category === cat.name ? null : cat.name;
+      renderCategories();
+      loadEvents();
+    });
+    wrap.appendChild(btn);
+  }
+}
+
+function iconSvg(name) {
+  const icons = {
+    pin: '<path d="M12 21s7-5.5 7-11a7 7 0 10-14 0c0 5.5 7 11 7 11z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="10" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/>',
+    clock: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+    user: '<circle cx="12" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 20c0-3.5 3-6 7-6s7 2.5 7 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+  };
+  return `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name] ?? ""}</svg>`;
+}
+
+function eventCard(ev) {
+  const start = parseDate(ev.start);
+  const rel = relativeDay(start);
+  const free = isFree(ev.price);
+
+  const card = document.createElement("article");
+  card.className = "card";
+  card.tabIndex = 0;
+  card.setAttribute("role", "button");
+  card.setAttribute("aria-label", ev.title);
+
+  card.innerHTML = `
+    <div class="card-top">
+      <div class="date-badge">
+        <span class="d">${start.getDate()}</span>
+        <span class="m">${MONTHS[start.getMonth()]}</span>
+      </div>
+      <span class="card-cat">${escapeHtml(ev.category)}</span>
+    </div>
+    <h3>${escapeHtml(ev.title)}</h3>
+    <p class="card-desc">${escapeHtml(ev.description)}</p>
+    <div class="card-meta">
+      <div class="meta-row">${iconSvg("clock")}<span>${rel ? rel + " · " : ""}${fmtTime(start)}</span></div>
+      <div class="meta-row">${iconSvg("pin")}<span>${escapeHtml(ev.venue || ev.address || "—")}</span></div>
+    </div>
+    <div class="card-foot">
+      <span class="price ${free ? "" : "paid"}">${escapeHtml(ev.price || "Безплатно")}</span>
+      <div class="tags">${(ev.tags || []).slice(0, 2).map((t) => `<span class="tag">#${escapeHtml(t)}</span>`).join("")}</div>
+    </div>
+  `;
+
+  const open = () => openModal(ev);
+  card.addEventListener("click", open);
+  card.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      open();
+    }
+  });
+
+  return card;
+}
+
+function renderEvents({ append = false, newItems = [] } = {}) {
+  const grid = el("eventGrid");
+  if (!append) grid.replaceChildren();
+
+  const frag = document.createDocumentFragment();
+  for (const ev of newItems) {
+    frag.appendChild(eventCard(ev));
+  }
+  grid.appendChild(frag);
+
+  el("emptyState").hidden = state.items.length > 0;
+  el("loadMoreBtn").hidden = state.items.length >= state.total;
+}
+
+function renderMeta() {
+  const meta = el("resultsMeta");
+  const title = el("resultsTitle");
+
+  if (state.query) title.textContent = `Резултати за „${state.query}“`;
+  else if (state.category) title.textContent = state.category;
+  else if (state.quick === "free") title.textContent = "Безплатни събития";
+  else if (state.quick === "today") title.textContent = "Събития днес";
+  else if (state.quick === "weekend") title.textContent = "Този уикенд";
+  else if (state.quick === "week") title.textContent = "Следващите 7 дни";
+  else title.textContent = "Предстоящи събития";
+
+  meta.textContent = state.total === 0
+    ? "няма намерени"
+    : `${state.items.length} от ${state.total} ${state.total === 1 ? "събитие" : "събития"}`;
+}
+
+/* ------------------------------ Modal ------------------------------ */
+
+function openModal(ev) {
+  const start = parseDate(ev.start);
+  const end = parseDate(ev.end);
+  const free = isFree(ev.price);
+
+  el("modalBody").innerHTML = `
+    <div class="modal-hero">
+      <div class="date-badge">
+        <span class="d">${start.getDate()}</span>
+        <span class="m">${MONTHS[start.getMonth()]}</span>
+      </div>
+      <div>
+        <span class="modal-cat">${escapeHtml(ev.category)}</span>
+        <h2 id="modalTitle">${escapeHtml(ev.title)}</h2>
+      </div>
+    </div>
+
+    ${ev.is_placeholder ? `
+      <div class="placeholder-note">
+        <span>⚠️</span>
+        <span>Това е примерно събитие. Реалните данни от Facebook групата ще бъдат добавени скоро.</span>
+      </div>` : ""}
+
+    <p class="modal-desc">${escapeHtml(ev.description)}</p>
+
+    <div class="modal-facts">
+      <div class="fact">
+        <div class="fact-label">Кога</div>
+        <div class="fact-value">${fmtRange(start, end)}</div>
+      </div>
+      <div class="fact">
+        <div class="fact-label">Цена</div>
+        <div class="fact-value">${escapeHtml(ev.price || "Безплатно")}</div>
+      </div>
+      <div class="fact">
+        <div class="fact-label">Място</div>
+        <div class="fact-value">${escapeHtml(ev.venue || "—")}</div>
+      </div>
+      <div class="fact">
+        <div class="fact-label">Адрес</div>
+        <div class="fact-value">${escapeHtml(ev.address || "—")}</div>
+      </div>
+      <div class="fact">
+        <div class="fact-label">Организатор</div>
+        <div class="fact-value">${escapeHtml(ev.organizer || "—")}</div>
+      </div>
+      <div class="fact">
+        <div class="fact-label">Тагове</div>
+        <div class="fact-value">${(ev.tags || []).map((t) => "#" + escapeHtml(t)).join(" ") || "—"}</div>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      ${ev.source_url ? `<a class="btn btn-primary" href="${escapeHtml(ev.source_url)}" target="_blank" rel="noopener">Отвори в Facebook</a>` : ""}
+      <button class="btn btn-ghost" data-close type="button">Затвори</button>
+    </div>
+  `;
+
+  el("eventModal").hidden = false;
+  document.body.style.overflow = "hidden";
+  el("modalBody").querySelectorAll("[data-close]").forEach((b) =>
+    b.addEventListener("click", closeModal)
+  );
+}
+
+function closeModal() {
+  el("eventModal").hidden = true;
+  document.body.style.overflow = "";
+}
+
+/* ------------------------------ Events wiring ------------------------------ */
+
+function resetFilters() {
+  state.query = "";
+  state.category = null;
+  state.quick = null;
+  state.sort = "date";
+  el("searchInput").value = "";
+  el("sortSelect").value = "date";
+  document.querySelectorAll("#quickFilters .chip").forEach((c) => c.classList.remove("active"));
+  renderCategories();
+  loadEvents();
+}
+
+function init() {
+  el("searchForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    state.query = el("searchInput").value.trim();
+    loadEvents();
+  });
+
+  let debounce;
+  el("searchInput").addEventListener("input", (e) => {
+    clearTimeout(debounce);
+    debounce = setTimeout(() => {
+      state.query = e.target.value.trim();
+      loadEvents();
+    }, 320);
+  });
+
+  el("sortSelect").addEventListener("change", (e) => {
+    state.sort = e.target.value;
+    loadEvents();
+  });
+
+  document.querySelectorAll("#quickFilters .chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      const quick = chip.dataset.quick;
+      state.quick = state.quick === quick ? null : quick;
+      document.querySelectorAll("#quickFilters .chip").forEach((c) =>
+        c.classList.toggle("active", c === chip && state.quick !== null)
+      );
+      loadEvents();
+    });
+  });
+
+  el("loadMoreBtn").addEventListener("click", () => loadEvents({ append: true }));
+  el("resetBtn").addEventListener("click", resetFilters);
+
+  el("reindexBtn").addEventListener("click", async () => {
+    const btn = el("reindexBtn");
+    btn.disabled = true;
+    btn.textContent = "Обновява…";
+    try {
+      await fetch(API.reindex, { method: "POST" });
+      await Promise.all([loadStats(), loadCategories(), loadEvents()]);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Обнови индекса";
+    }
+  });
+
+  el("eventModal").addEventListener("click", (e) => {
+    if (e.target.hasAttribute("data-close")) closeModal();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !el("eventModal").hidden) closeModal();
+  });
+
+  loadStats();
+  loadCategories();
+  loadEvents();
+}
+
+document.addEventListener("DOMContentLoaded", init);
