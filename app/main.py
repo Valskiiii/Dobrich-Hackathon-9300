@@ -242,14 +242,15 @@ def auth_logout(request: Request, response: Response) -> dict:
 
 # --- Google OAuth ------------------------------------------------------ #
 @app.get("/auth/google")
-def google_login() -> RedirectResponse:
+def google_login(request: Request) -> RedirectResponse:
     if not auth.google_enabled():
         raise HTTPException(
             status_code=503,
             detail="Входът с Google не е конфигуриран (липсват GOOGLE_CLIENT_ID/SECRET).",
         )
     state = secrets.token_urlsafe(16)
-    response = RedirectResponse(auth.google_authorize_url(state))
+    redirect_uri = auth.redirect_uri_for(request)
+    response = RedirectResponse(auth.google_authorize_url(state, redirect_uri))
     response.set_cookie(
         "oauth_state", state, max_age=600, httponly=True, samesite="lax", path="/"
     )
@@ -269,7 +270,11 @@ def google_callback(
     if not expected or not state or not secrets.compare_digest(expected, state):
         return RedirectResponse("/login?error=state")
 
-    profile = auth.google_exchange_code(code)
+    try:
+        profile = auth.google_exchange_code(code, auth.redirect_uri_for(request))
+    except HTTPException:
+        return RedirectResponse("/login?error=google")
+
     user = db.upsert_oauth_user(profile["email"], provider="google")
     token = auth.start_session(user["id"])
 

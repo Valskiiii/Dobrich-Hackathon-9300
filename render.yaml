@@ -23,5 +23,6 @@ services:
         sync: false
       - key: GOOGLE_CLIENT_SECRET
         sync: false
+      # По избор: задай само ако auto-detect не работи зад прокси
       - key: GOOGLE_REDIRECT_URI
         sync: false

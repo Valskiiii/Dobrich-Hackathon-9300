@@ -83,19 +83,29 @@
 
 ### Вход с Google (по избор)
 
-1. Копирай `.env.example` като `.env`.
+1. Копирай `.env.example` като `.env` (файлът се зарежда автоматично при старт).
 2. В <https://console.cloud.google.com/apis/credentials> създай **OAuth client ID**
-   (Web application) и добави redirect URI:
+   (Web application) и добави **Authorized redirect URIs**:
    - локално: `http://127.0.0.1:8000/auth/google/callback`
    - на хостинг: `https://ТВОЯ-ДОМЕЙН/auth/google/callback`
-3. Попълни `GOOGLE_CLIENT_ID` и `GOOGLE_CLIENT_SECRET` в `.env`.
+3. Попълни в `.env`:
+   ```
+   GOOGLE_CLIENT_ID=....apps.googleusercontent.com
+   GOOGLE_CLIENT_SECRET=GOCSPX-...
+   ```
 4. Рестартирай сървъра.
+
+Redirect URI-ът се взима **автоматично** от заявката, така че не е нужно да
+задаваш `GOOGLE_REDIRECT_URI` — освен ако си зад прокси и имаш проблеми.
 
 Без тези стойности бутонът „Продължи с Google“ остава видим, но показва
 съобщение, че входът още не е конфигуриран.
 
 > Google акаунтите се създават автоматично при първи вход и **също не са
 > администратори** — права се дават през `/admin` или през CLI-я.
+
+> **На Render:** добави `GOOGLE_CLIENT_ID` и `GOOGLE_CLIENT_SECRET` в
+> Dashboard → Environment. Не е нужно да пипаш `GOOGLE_REDIRECT_URI`.
 
 ## API
 

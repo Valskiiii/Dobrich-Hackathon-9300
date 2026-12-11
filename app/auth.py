@@ -23,9 +23,8 @@ SESSION_DAYS = 30
 # --- Google OAuth настройки (по избор) --------------------------------- #
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")
 GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET", "")
-GOOGLE_REDIRECT_URI = os.getenv(
-    "GOOGLE_REDIRECT_URI", "http://127.0.0.1:8000/auth/google/callback"
-)
+# Ако не е зададен изрично, се изчислява от заявката (виж `redirect_uri_for`).
+GOOGLE_REDIRECT_URI = os.getenv("GOOGLE_REDIRECT_URI", "")
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v3/userinfo"
@@ -33,6 +32,19 @@ GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v3/userinfo"
 
 def google_enabled() -> bool:
     return bool(GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET)
+
+
+def redirect_uri_for(request: Request) -> str:
+    """Връща redirect URI-а за OAuth.
+
+    Приоритет:
+      1. `GOOGLE_REDIRECT_URI` от env (ако е зададен);
+      2. автоматично от текущата заявка — работи и локално, и на Render,
+         без да е нужно да пипаш нищо при deploy.
+    """
+    if GOOGLE_REDIRECT_URI:
+        return GOOGLE_REDIRECT_URI
+    return str(request.url_for("google_callback"))
 
 
 # ---------------------------------------------------------------------- #
@@ -149,12 +161,12 @@ def require_admin(user: dict[str, Any] = Depends(require_user)) -> dict[str, Any
 # ---------------------------------------------------------------------- #
 # Google OAuth
 # ---------------------------------------------------------------------- #
-def google_authorize_url(state: str) -> str:
+def google_authorize_url(state: str, redirect_uri: str) -> str:
     from urllib.parse import urlencode
 
     params = {
         "client_id": GOOGLE_CLIENT_ID,
-        "redirect_uri": GOOGLE_REDIRECT_URI,
+        "redirect_uri": redirect_uri,
         "response_type": "code",
         "scope": "openid email profile",
         "state": state,
@@ -164,7 +176,7 @@ def google_authorize_url(state: str) -> str:
     return f"{GOOGLE_AUTH_URL}?{urlencode(params)}"
 
 
-def google_exchange_code(code: str) -> dict[str, Any]:
+def google_exchange_code(code: str, redirect_uri: str) -> dict[str, Any]:
     """Разменя authorization code за профил (email) от Google."""
     import httpx
 
@@ -175,7 +187,7 @@ def google_exchange_code(code: str) -> dict[str, Any]:
                 "code": code,
                 "client_id": GOOGLE_CLIENT_ID,
                 "client_secret": GOOGLE_CLIENT_SECRET,
-                "redirect_uri": GOOGLE_REDIRECT_URI,
+                "redirect_uri": redirect_uri,
                 "grant_type": "authorization_code",
             },
         )
