@@ -51,6 +51,12 @@
 			"type": "shell",
 			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _push.py",
 			"group": "test"
+		},
+		{
+			"label": "Push2",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _push2.py",
+			"group": "test"
 		}
 	]
 }
