@@ -113,6 +113,85 @@
 			"type": "shell",
 			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _ship_fix.py",
 			"group": "test"
+		},
+		{
+			"label": "Probe events API",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _probe.py",
+			"group": "test"
+		},
+		{
+			"label": "Probe ongoing",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _probe2.py",
+			"group": "test"
+		},
+		{
+			"label": "Test ongoing events",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _probe3.py",
+			"group": "test"
+		},
+		{
+			"label": "Probe date filters",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _probe4.py",
+			"group": "test"
+		},
+		{
+			"label": "Test ongoing v2",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _probe3.py",
+			"group": "test"
+		},
+		{
+			"label": "Update DB with ongoing",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _probe5.py",
+			"group": "test"
+		},
+		{
+			"label": "Serve app 4",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _serve.py",
+			"isBackground": true,
+			"group": "test"
+		},
+		{
+			"label": "Probe Facebook",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _probe_fb.py",
+			"group": "test"
+		},
+		{
+			"label": "Probe FB alt",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _probe_fb2.py",
+			"group": "test"
+		},
+		{
+			"label": "Probe full range",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _probe6.py",
+			"group": "test"
+		},
+		{
+			"label": "Test category map",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _probe7.py",
+			"group": "test"
+		},
+		{
+			"label": "Refresh DB",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _probe5.py",
+			"group": "test"
+		},
+		{
+			"label": "Ship ongoing events",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _ship2.py",
+			"group": "test"
 		}
 	]
 }

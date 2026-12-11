@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import html
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 import httpx
@@ -31,25 +31,35 @@ BASE_URL = "https://visit.dobrich.bg"
 EVENTS_ENDPOINT = f"{BASE_URL}/wp-json/tribe/events/v1/events"
 
 # Категориите на сайта → нашите категории.
+# Реалните категории на visit.dobrich.bg (проверени): Концерти, Литература,
+# Изложби, Театър, Общоградски събития, Работилница, Фестивали, Пленер,
+# Семинар.
 CATEGORY_MAP: dict[str, str] = {
     "концерти": "Музика",
     "концерт": "Музика",
     "музика": "Музика",
+    "фестивали": "Музика",
+    "фестивал": "Музика",
     "театър": "Театър",
     "театрални": "Театър",
+    "куклен": "Театър",
     "изложби": "Изложба",
     "изложба": "Изложба",
+    "пленер": "Изложба",
+    "литература": "Образование",
+    "семинар": "Образование",
+    "образование": "Образование",
+    "обучения": "Образование",
+    "работилница": "Образование",
+    "уъркшоп": "Образование",
     "спорт": "Спорт",
     "кулинарни": "Храна",
     "храна": "Храна",
-    "образование": "Образование",
-    "обучения": "Образование",
     "кино": "Кино",
     "деца": "Детски",
     "детски": "Детски",
     "общоградски събития": "Общност",
     "събития": "Общност",
-    "работилница": "Образование",
 }
 
 
@@ -183,18 +193,48 @@ def fetch_events(
     *,
     limit: int = 100,
     start_date: datetime | None = None,
+    include_ongoing: bool = True,
+    lookback_days: int = 60,
     timeout: float = 20.0,
 ) -> list[Event]:
-    """Извлича предстоящи събития от visit.dobrich.bg.
+    """Извлича събития от visit.dobrich.bg.
+
+    API-то по подразбиране връща само събития, които **започват** от днес
+    нататък. Така многоседмични събития (напр. коледен базар от 5 до 19
+    декември) изчезват, след като започнат — макар още да текат.
+
+    Затова при `include_ongoing=True` правим втора заявка назад във
+    времето и добавяме само тези, чийто край е в бъдещето.
 
     Args:
-        limit: максимален брой събития (API-то връща до 100 на страница).
+        limit: максимален брой събития на заявка (API-то дава до 100).
         start_date: от коя дата нататък (по подразбиране — от днес).
+        include_ongoing: включи и започналите, но още неприключили събития.
+        lookback_days: колко дни назад да търсим текущи събития.
         timeout: таймаут за HTTP заявката в секунди.
 
     Raises:
         DobrichSourceError: при мрежова грешка или неочакван отговор.
     """
+    now = datetime.now()
+
+    def _request(params: dict[str, Any]) -> list[dict[str, Any]]:
+        try:
+            with httpx.Client(timeout=timeout, follow_redirects=True) as client:
+                response = client.get(EVENTS_ENDPOINT, params=params)
+        except httpx.HTTPError as exc:
+            raise DobrichSourceError(f"Няма връзка с visit.dobrich.bg: {exc}") from exc
+
+        if response.status_code != 200:
+            raise DobrichSourceError(
+                f"visit.dobrich.bg върна {response.status_code} за {EVENTS_ENDPOINT}"
+            )
+        try:
+            return response.json().get("events") or []
+        except ValueError as exc:
+            raise DobrichSourceError("Невалиден JSON от visit.dobrich.bg") from exc
+
+    # 1) Предстоящи (започват от днес нататък).
     params: dict[str, Any] = {
         "per_page": min(max(limit, 1), 100),
         "page": 1,
@@ -203,29 +243,37 @@ def fetch_events(
     if start_date:
         params["start_date"] = start_date.strftime("%Y-%m-%d")
 
-    try:
-        with httpx.Client(timeout=timeout, follow_redirects=True) as client:
-            response = client.get(EVENTS_ENDPOINT, params=params)
-    except httpx.HTTPError as exc:
-        raise DobrichSourceError(f"Няма връзка с visit.dobrich.bg: {exc}") from exc
+    raw_events = _request(params)
 
-    if response.status_code != 200:
-        raise DobrichSourceError(
-            f"visit.dobrich.bg върна {response.status_code} за {EVENTS_ENDPOINT}"
-        )
+    # 2) Текущи — започнали преди днес, но още не са приключили.
+    # ВАЖНО: не подаваме `end_date` — API-то тогава изключва събития,
+    # чийто край е след датата (точно многоседмичните, които търсим).
+    if include_ongoing:
+        lookback = (start_date or now) - timedelta(days=max(lookback_days, 1))
+        ongoing_params = {
+            "per_page": min(max(limit, 1), 100),
+            "page": 1,
+            "status": "publish",
+            "start_date": lookback.strftime("%Y-%m-%d"),
+        }
+        seen = {raw.get("id") for raw in raw_events}
+        for raw in _request(ongoing_params):
+            if raw.get("id") in seen:
+                continue
+            start = _parse_dt(raw.get("start_date"))
+            end = _parse_dt(raw.get("end_date"))
+            # Само ако вече е започнало и още тече.
+            if start and end and start <= now <= end:
+                raw_events.append(raw)
+                seen.add(raw.get("id"))
 
-    try:
-        payload = response.json()
-    except ValueError as exc:
-        raise DobrichSourceError("Невалиден JSON от visit.dobrich.bg") from exc
-
-    raw_events = payload.get("events") or []
     events: list[Event] = []
     for raw in raw_events:
         event = _to_event(raw)
         if event:
             events.append(event)
 
+    events.sort(key=lambda e: e.start)
     return events[:limit]
 
 
