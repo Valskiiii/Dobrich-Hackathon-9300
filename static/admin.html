@@ -7,9 +7,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=8" />
-  <link rel="stylesheet" href="/static/admin.css?v=8" />
-  <link rel="stylesheet" href="/static/tickets.css?v=8" />
+  <link rel="stylesheet" href="/static/styles.css?v=10" />
+  <link rel="stylesheet" href="/static/admin.css?v=10" />
+  <link rel="stylesheet" href="/static/tickets.css?v=10" />
 </head>
 <body class="admin-body">
   <div class="bg-glow" aria-hidden="true"></div>
@@ -44,6 +44,7 @@
 
     <div class="admin-tabs" role="tablist">
       <button class="admin-tab active" data-tab="events" type="button">Събития</button>
+      <button class="admin-tab" data-tab="import" type="button">Импорт от Facebook</button>
       <button class="admin-tab" data-tab="tickets" type="button">
         Заявки <span class="ticket-badge-count" id="pendingBadge" hidden>0</span>
       </button>
@@ -70,6 +71,44 @@
           </thead>
           <tbody id="eventsBody"></tbody>
         </table>
+      </div>
+    </section>
+
+    <!-- ИМПОРТ ОТ FACEBOOK -->
+    <section class="admin-panel" id="panelImport" hidden>
+      <p class="admin-hint">
+        Копирай текста на публикацията от Facebook и го постави тук. Приложението
+        ще разпознае <strong>дата, място, цена и категория</strong> автоматично.
+        После преглеждаш и коригираш, преди да публикуваш.
+      </p>
+
+      <div class="import-layout">
+        <div class="import-input">
+          <label class="field">
+            <span>Текст на публикацията</span>
+            <textarea id="importText" rows="14"
+                      placeholder="Постави тук текста от Facebook поста…&#10;&#10;Напр.:&#10;Добрич Джаз Фест 2026&#10;Заповядайте на 15 декември от 19:00 ч.&#10;Летен театър, Добрич&#10;Вход: 15 лв"></textarea>
+          </label>
+          <div class="import-actions">
+            <button class="btn btn-primary" id="parseBtn" type="button">Разпознай</button>
+            <button class="btn btn-ghost" id="clearImportBtn" type="button">Изчисти</button>
+          </div>
+        </div>
+
+        <div class="import-result" id="importResult" hidden>
+          <h3 class="import-result-title">Разпознато</h3>
+          <div class="import-confidence" id="importConfidence"></div>
+          <div class="import-warnings" id="importWarnings" hidden></div>
+          <div class="import-preview" id="importPreview"></div>
+          <div class="import-actions">
+            <button class="btn btn-primary" id="importPublishBtn" type="button">
+              Публикувай директно
+            </button>
+            <button class="btn btn-ghost" id="importEditBtn" type="button">
+              Прегледай и коригирай
+            </button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -194,6 +233,6 @@
     </div>
   </div>
 
-  <script src="/static/admin.js?v=8"></script>
+  <script src="/static/admin.js?v=10"></script>
 </body>
 </html>

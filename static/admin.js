@@ -11,6 +11,7 @@ const state = {
   ticketStats: { pending: 0, approved: 0, rejected: 0, total: 0 },
   editingId: null,
   editingTicketId: null,
+  parsed: null,
   search: "",
 };
 
@@ -479,6 +480,153 @@ async function saveEvent(event) {
   }
 }
 
+/* ------------------------------ Импорт от Facebook ------------------------------ */
+
+const CONF_LABEL = {
+  "висока": "high",
+  "средна (без час)": "mid",
+  "ниска": "low",
+  "няма": "low",
+};
+
+function renderParsed(parsed) {
+  state.parsed = parsed;
+  el("importResult").hidden = false;
+
+  // сигурност
+  const conf = el("importConfidence");
+  const entries = Object.entries(parsed.confidence || {});
+  conf.innerHTML = entries.length
+    ? entries
+        .map(
+          ([key, value]) =>
+            `<span class="conf-chip ${CONF_LABEL[value] || "low"}">${escapeHtml(key)}: ${escapeHtml(value)}</span>`
+        )
+        .join("")
+    : "";
+
+  // предупреждения
+  const warn = el("importWarnings");
+  if (parsed.warnings && parsed.warnings.length) {
+    warn.innerHTML = `<ul>${parsed.warnings.map((w) => `<li>${escapeHtml(w)}</li>`).join("")}</ul>`;
+    warn.hidden = false;
+  } else {
+    warn.hidden = true;
+  }
+
+  // преглед
+  const rows = [
+    ["Заглавие", parsed.title],
+    ["Категория", parsed.category],
+    ["Начало", parsed.start ? fmtDateTime(parsed.start) : ""],
+    ["Край", parsed.end ? fmtDateTime(parsed.end) : ""],
+    ["Място", parsed.venue],
+    ["Адрес", parsed.address],
+    ["Цена", parsed.price],
+    ["Организатор", parsed.organizer],
+    ["Линк", parsed.source_url],
+    ["Тагове", (parsed.tags || []).map((t) => "#" + t).join(" ")],
+  ];
+
+  el("importPreview").innerHTML = rows
+    .map(
+      ([k, v]) => `
+      <div class="preview-row">
+        <span class="k">${escapeHtml(k)}</span>
+        <span class="v ${v ? "" : "empty"}">${v ? escapeHtml(v) : "не е разпознато"}</span>
+      </div>`
+    )
+    .join("");
+}
+
+async function parsePost() {
+  const text = el("importText").value.trim();
+  if (!text) {
+    alert("Постави текст на публикация първи.");
+    return;
+  }
+
+  const btn = el("parseBtn");
+  btn.disabled = true;
+  btn.textContent = "Разпознава…";
+
+  try {
+    const parsed = await api("/api/admin/parse-post", {
+      method: "POST",
+      body: JSON.stringify({ text }),
+    });
+    renderParsed(parsed);
+  } catch (err) {
+    alert(err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Разпознай";
+  }
+}
+
+function parsedToPayload(parsed) {
+  return {
+    title: parsed.title || "Без заглавие",
+    description: parsed.description || "",
+    category: parsed.category || "Друго",
+    start: parsed.start || new Date().toISOString(),
+    end: parsed.end || null,
+    venue: parsed.venue || "",
+    address: parsed.address || "",
+    price: parsed.price || null,
+    organizer: parsed.organizer || "",
+    source_url: parsed.source_url || "",
+    image_url: null,
+    tags: parsed.tags || [],
+  };
+}
+
+async function importPublish() {
+  if (!state.parsed) return;
+  if (!confirm("Да публикувам ли събитието директно?")) return;
+
+  try {
+    await api("/api/admin/events", {
+      method: "POST",
+      body: JSON.stringify(parsedToPayload(state.parsed)),
+    });
+    el("importText").value = "";
+    el("importResult").hidden = true;
+    state.parsed = null;
+    await loadEvents();
+    alert("Събитието е публикувано.");
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+function importEdit() {
+  if (!state.parsed) return;
+  const p = state.parsed;
+
+  state.editingId = null;
+  state.editingTicketId = null;
+  el("formAlert").hidden = true;
+  el("modalTitle").textContent = "Преглед на импортирано събитие";
+  el("saveEventBtn").textContent = "Публикувай";
+
+  el("fTitle").value = p.title || "";
+  el("fDescription").value = p.description || "";
+  el("fCategory").value = p.category || "Друго";
+  el("fPrice").value = p.price || "";
+  el("fStart").value = p.start ? toLocalInput(p.start) : "";
+  el("fEnd").value = p.end ? toLocalInput(p.end) : "";
+  el("fVenue").value = p.venue || "";
+  el("fAddress").value = p.address || "";
+  el("fOrganizer").value = p.organizer || "";
+  el("fSourceUrl").value = p.source_url || "";
+  el("fTags").value = (p.tags || []).join(", ");
+
+  el("eventModal").hidden = false;
+  document.body.style.overflow = "hidden";
+  el("fTitle").focus();
+}
+
 /* ------------------------------ Init ------------------------------ */
 
 function initTabs() {
@@ -489,6 +637,7 @@ function initTabs() {
       );
       const name = tab.dataset.tab;
       el("panelEvents").hidden = name !== "events";
+      el("panelImport").hidden = name !== "import";
       el("panelTickets").hidden = name !== "tickets";
       el("panelUsers").hidden = name !== "users";
       el("newEventBtn").hidden = name !== "events";
@@ -512,6 +661,16 @@ async function init() {
 
   el("newEventBtn").addEventListener("click", () => openEventModal(null));
   el("eventForm").addEventListener("submit", saveEvent);
+
+  el("parseBtn").addEventListener("click", parsePost);
+  el("clearImportBtn").addEventListener("click", () => {
+    el("importText").value = "";
+    el("importResult").hidden = true;
+    state.parsed = null;
+  });
+  el("importPublishBtn").addEventListener("click", importPublish);
+  el("importEditBtn").addEventListener("click", importEdit);
+
   el("eventModal").addEventListener("click", (e) => {
     if (e.target.hasAttribute("data-close")) closeEventModal();
   });

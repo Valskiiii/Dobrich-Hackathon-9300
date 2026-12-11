@@ -19,6 +19,8 @@ from .models import (
     EventInput,
     EventListResponse,
     LoginRequest,
+    ParsedEventOut,
+    ParsePostRequest,
     RegisterRequest,
     StatsResponse,
     TicketInput,
@@ -28,6 +30,7 @@ from .models import (
     UserOut,
 )
 from .placeholder_data import build_placeholder_events
+from .post_parser import parse_post
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR.parent / "static"
@@ -373,6 +376,36 @@ def admin_delete_ticket(ticket_id: str, _: dict = Depends(auth.require_admin)) -
     if not db.delete_ticket(ticket_id):
         raise HTTPException(status_code=404, detail="Заявката не е намерена")
     return {"status": "deleted", "id": ticket_id}
+
+
+# ---------------------------------------------------------------------- #
+# Импорт от Facebook пост (админ)
+# ---------------------------------------------------------------------- #
+@app.post("/api/admin/parse-post", response_model=ParsedEventOut)
+def admin_parse_post(
+    payload: ParsePostRequest, _: dict = Depends(auth.require_admin)
+) -> ParsedEventOut:
+    """Разпознава събитие от текст на Facebook публикация.
+
+    Не публикува нищо — връща попълнени полета, които админът преглежда
+    и коригира, преди да създаде събитие или заявка.
+    """
+    parsed = parse_post(payload.text)
+    return ParsedEventOut(
+        title=parsed.title,
+        description=parsed.description,
+        category=parsed.category,
+        start=parsed.start,
+        end=parsed.end,
+        venue=parsed.venue,
+        address=parsed.address,
+        price=parsed.price,
+        organizer=parsed.organizer,
+        source_url=parsed.source_url,
+        tags=parsed.tags,
+        confidence=parsed.confidence,
+        warnings=parsed.warnings,
+    )
 
 
 # ---------------------------------------------------------------------- #

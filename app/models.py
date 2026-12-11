@@ -149,3 +149,26 @@ class TicketStats(BaseModel):
     approved: int = 0
     rejected: int = 0
     total: int = 0
+
+
+# ---------------------------------------------------------------------- #
+# Импорт от Facebook пост
+# ---------------------------------------------------------------------- #
+class ParsePostRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=20000)
+
+
+class ParsedEventOut(BaseModel):
+    title: str = ""
+    description: str = ""
+    category: str = "Друго"
+    start: datetime | None = None
+    end: datetime | None = None
+    venue: str = ""
+    address: str = ""
+    price: str | None = None
+    organizer: str = ""
+    source_url: str = ""
+    tags: list[str] = Field(default_factory=list)
+    confidence: dict[str, str] = Field(default_factory=dict)
+    warnings: list[str] = Field(default_factory=list)
