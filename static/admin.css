@@ -159,7 +159,6 @@
   border-radius: 999px;
   white-space: nowrap;
 }
-.pill.placeholder { background: rgba(251, 191, 36, 0.14); color: #fcd34d; }
 .pill.real { background: rgba(52, 211, 153, 0.14); color: #6ee7b7; }
 .pill.admin { background: rgba(124, 92, 255, 0.2); color: #c4b5fd; }
 .pill.user { background: rgba(255, 255, 255, 0.07); color: var(--text-faint); }

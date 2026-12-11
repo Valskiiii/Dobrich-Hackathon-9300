@@ -24,8 +24,8 @@ class Event(BaseModel):
     image_url: str | None = None
     tags: list[str] = Field(default_factory=list)
     posted_at: datetime | None = None
-    # True, докато данните са плейсхолдър, а не реално извлечени от Facebook.
-    is_placeholder: bool = True
+    # True само за стари примерни записи; реалните са False.
+    is_placeholder: bool = False
 
 
 class EventListResponse(BaseModel):

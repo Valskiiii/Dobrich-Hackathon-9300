@@ -69,6 +69,26 @@
 			"type": "shell",
 			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _ignore.py",
 			"group": "test"
+		},
+		{
+			"label": "Serve app 2",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _serve.py",
+			"isBackground": true,
+			"group": "test"
+		},
+		{
+			"label": "Serve app 3",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _serve.py",
+			"isBackground": true,
+			"group": "test"
+		},
+		{
+			"label": "Ship",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _ship.py",
+			"group": "test"
 		}
 	]
 }

@@ -252,13 +252,11 @@ function openTicketEdit(id) {
 function renderStats() {
   const now = new Date();
   const upcoming = state.events.filter((e) => new Date(e.end || e.start) >= now);
-  const placeholders = state.events.filter((e) => e.is_placeholder);
   const admins = state.users.filter((u) => u.is_admin);
 
   el("adminStats").innerHTML = `
     <div class="admin-stat"><span class="v">${state.events.length}</span><span class="l">общо събития</span></div>
     <div class="admin-stat"><span class="v">${upcoming.length}</span><span class="l">предстоящи</span></div>
-    <div class="admin-stat"><span class="v">${placeholders.length}</span><span class="l">плейсхолдър</span></div>
     <div class="admin-stat"><span class="v">${state.users.length}</span><span class="l">потребители</span></div>
     <div class="admin-stat"><span class="v">${admins.length}</span><span class="l">администратори</span></div>
   `;
@@ -274,7 +272,7 @@ function renderEvents() {
   el("eventsCount").textContent = `${items.length} от ${state.events.length}`;
 
   if (!items.length) {
-    body.innerHTML = '<tr><td colspan="6" class="admin-empty">Няма събития.</td></tr>';
+    body.innerHTML = '<tr><td colspan="5" class="admin-empty">Няма събития.</td></tr>';
     return;
   }
 
@@ -288,9 +286,6 @@ function renderEvents() {
         <td>${escapeHtml(e.category)}</td>
         <td>${fmtDateTime(e.start)}</td>
         <td>${escapeHtml(e.venue || "—")}</td>
-        <td><span class="pill ${e.is_placeholder ? "placeholder" : "real"}">${
-          e.is_placeholder ? "плейсхолдър" : "реално"
-        }</span></td>
         <td>
           <div class="row-actions">
             <button class="icon-btn" data-edit="${e.id}" type="button">Редакция</button>

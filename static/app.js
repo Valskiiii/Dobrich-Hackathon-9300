@@ -309,12 +309,6 @@ function openModal(ev) {
       </div>
     </div>
 
-    ${ev.is_placeholder ? `
-      <div class="placeholder-note">
-        <span>⚠️</span>
-        <span>Това е примерно събитие. Реалните данни от Facebook групата ще бъдат добавени скоро.</span>
-      </div>` : ""}
-
     <p class="modal-desc">${escapeHtml(ev.description)}</p>
 
     <div class="modal-facts">
