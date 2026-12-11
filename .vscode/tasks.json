@@ -63,6 +63,12 @@
 			"type": "shell",
 			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _final.py",
 			"group": "test"
+		},
+		{
+			"label": "Ignore helpers",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _ignore.py",
+			"group": "test"
 		}
 	]
 }
