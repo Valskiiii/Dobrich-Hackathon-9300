@@ -223,6 +223,31 @@
 			"type": "shell",
 			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _ship_batch.py",
 			"group": "test"
+		},
+		{
+			"label": "Serve app 6",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _serve.py",
+			"isBackground": true,
+			"group": "test"
+		},
+		{
+			"label": "Check app name",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _check_name.py",
+			"group": "test"
+		},
+		{
+			"label": "Check app name 2",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _check_name.py",
+			"group": "test"
+		},
+		{
+			"label": "Ship rename",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _rename.py",
+			"group": "test"
 		}
 	]
 }

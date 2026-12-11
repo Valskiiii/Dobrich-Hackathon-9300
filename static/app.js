@@ -1,4 +1,4 @@
-/* Добрич Събития — frontend логика */
+/* Dobrich Pulse — frontend логика */
 
 const API = {
   events: "/api/events",

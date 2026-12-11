@@ -45,7 +45,7 @@ BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR.parent / "static"
 
 app = FastAPI(
-    title="Добрич Събития",
+    title="Dobrich Pulse",
     description="Индекс на събития от Facebook групи за Добрич.",
     version="0.2.0",
 )

@@ -1,4 +1,4 @@
-# Добрич Събития
+# Dobrich Pulse
 
 Приложение, което събира събития от местните Facebook групи за Добрич,
 индексира ги и ги показва подредени — по дата, категория, място и цена.
@@ -253,7 +253,7 @@ backend. GitHub служи като хранилище на кода, а сам�
    ```powershell
    git init
    git add .
-   git commit -m "Добрич Събития — първа версия"
+   git commit -m "Dobrich Pulse — първа версия"
    git branch -M main
    git remote add origin https://github.com/<потребител>/<repo>.git
    git push -u origin main
