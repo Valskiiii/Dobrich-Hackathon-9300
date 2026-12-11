@@ -3,7 +3,7 @@
 Тук ще живее реалното извличане на публикации от Facebook групата за
 събития в Добрич. За да не се променя нищо другаде в приложението,
 достатъчно е да се имплементира `fetch_events()` и да се извика от
-`app.main` вместо `build_placeholder_events()`.
+`app.main` до `dobrich_source.fetch_events()`.
 
 Планиран подход (когато дойде време):
   1. Достъп до групата през Facebook Graph API (изисква app review и
@@ -29,9 +29,10 @@ class FacebookSourceError(RuntimeError):
 def fetch_events(*, group_url: str | None = None, limit: int = 100) -> list[Event]:
     """Връща събития, извлечени от Facebook групата.
 
-    Все още не е имплементирано — приложението работи с плейсхолдър данни.
+    Все още не е имплементирано — приложението работи с реални данни от
+    visit.dobrich.bg (виж `app/dobrich_source.py`).
     """
     raise FacebookSourceError(
         "Извличането от Facebook още не е конфигурирано. "
-        "Приложението използва плейсхолдър данни от app/placeholder_data.py."
+        "Приложението използва данни от visit.dobrich.bg."
     )

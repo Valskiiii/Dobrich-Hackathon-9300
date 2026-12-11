@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import secrets
 from datetime import datetime
 from pathlib import Path
@@ -32,7 +33,6 @@ from .models import (
     TicketStats,
     UserOut,
 )
-from .placeholder_data import build_placeholder_events
 from .post_parser import parse_post
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -57,10 +57,15 @@ def _load_index() -> None:
 def _startup() -> None:
     db.init_db()
     db.purge_expired_sessions()
-    if db.count_events() == 0:
-        # Първо стартиране — seed-ваме плейсхолдър данните.
-        for event in build_placeholder_events():
-            db.save_event(event)
+    if db.count_events() == 0 and os.environ.get("AUTO_SCRAPE", "1") != "0":
+        # Празна база — изтегляме реалните събития от visit.dobrich.bg.
+        # Ако сайтът не отговаря, приложението пак стартира (само без данни).
+        # AUTO_SCRAPE=0 изключва това (ползва се в CI тестовете).
+        try:
+            for event in fetch_events(limit=100):
+                db.save_event(event)
+        except DobrichSourceError:
+            pass
     _bootstrap_admin()
     _ensure_default_admin()
     _load_index()
@@ -502,19 +507,11 @@ def admin_scrape(
             created += 1
         db.save_event(event)
 
-    removed = 0
-    if options.replace_placeholders:
-        for existing in db.list_events():
-            if existing.is_placeholder:
-                db.delete_event(existing.id)
-                removed += 1
-
     _load_index()
     return ScrapeResult(
         fetched=len(fetched),
         created=created,
         updated=updated,
-        removed_placeholders=removed,
         total_events=len(index.events),
         events=fetched,
     )

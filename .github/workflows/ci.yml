@@ -27,6 +27,8 @@ jobs:
           python - <<'PY'
           import os, tempfile
           os.environ["DB_PATH"] = os.path.join(tempfile.mkdtemp(), "test.db")
+          # Без мрежови заявки към visit.dobrich.bg по време на CI.
+          os.environ["AUTO_SCRAPE"] = "0"
 
           from fastapi.testclient import TestClient
           from app.main import app
@@ -34,14 +36,11 @@ jobs:
           with TestClient(app) as client:
               assert client.get("/api/health").json()["status"] == "ok"
 
+              # AUTO_SCRAPE=0 → базата е празна, но API-то трябва да работи.
               events = client.get("/api/events").json()
-              assert events["total"] > 0, "очакваме поне едно събитие"
-
-              cats = client.get("/api/categories").json()
-              assert len(cats) > 0
-
-              stats = client.get("/api/stats").json()
-              assert stats["upcoming"] > 0
+              assert events["total"] == 0, "очакваме празна база в CI"
+              assert client.get("/api/categories").json() == []
+              assert client.get("/api/stats").json()["upcoming"] == 0
 
               assert client.get("/").status_code == 200
               assert client.get("/login").status_code == 200
@@ -114,5 +113,5 @@ jobs:
               client.post("/api/auth/logout")
               assert client.post("/api/admin/scrape", json={}).status_code == 401
 
-              print("OK:", events["total"], "събития,", len(cats), "категории, auth + тикети работят")
+              print("OK: auth + тикети работят, събитие", event_id, "публикувано")
           PY

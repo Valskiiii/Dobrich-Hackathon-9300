@@ -1,0 +1,50 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Git status",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe",
+			"args": [
+				"-c",
+				"import subprocess, pathlib; print(subprocess.run(['git','status','--short'], capture_output=True, text=True).stdout)"
+			],
+			"group": "test"
+		},
+		{
+			"label": "Check admin.html",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe",
+			"args": [
+				"-c",
+				"import pathlib; p=pathlib.Path('static/admin.html'); t=p.read_text(encoding='utf-8'); print('replacement:', t.count(chr(0xFFFD))); print('scrape-box:', 'scrape-box' in t); print('scrapeReplace:', 'scrapeReplace' in t); print('versii:', sorted({l.split('?v=')[1].split(chr(34))[0] for l in t.splitlines() if '?v=' in l}))"
+			],
+			"group": "test"
+		},
+		{
+			"label": "Check admin html",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _check.py",
+			"group": "test"
+		},
+		{
+			"label": "Serve app",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _serve.py",
+			"isBackground": true,
+			"group": "test"
+		},
+		{
+			"label": "Cleanup",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _cleanup.py",
+			"group": "test"
+		},
+		{
+			"label": "Commit",
+			"type": "shell",
+			"command": "c:\\Users\\dzi\\Documents\\hackathon9300\\.venv\\Scripts\\python.exe _commit.py",
+			"group": "test"
+		}
+	]
+}

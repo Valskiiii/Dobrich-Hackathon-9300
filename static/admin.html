@@ -1,15 +1,15 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="bg">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>����� ����� � ������ �������</title>
+  <title>Админ табло · Добрич Събития</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=13" />
-  <link rel="stylesheet" href="/static/admin.css?v=13" />
-  <link rel="stylesheet" href="/static/tickets.css?v=13" />
+  <link rel="stylesheet" href="/static/styles.css?v=15" />
+  <link rel="stylesheet" href="/static/admin.css?v=15" />
+  <link rel="stylesheet" href="/static/tickets.css?v=15" />
 </head>
 <body class="admin-body">
   <div class="bg-glow" aria-hidden="true"></div>
@@ -17,16 +17,16 @@
   <header class="site-header">
     <div class="container header-inner">
       <a class="brand" href="/">
-        <span class="brand-mark">�</span>
+        <span class="brand-mark">Д</span>
         <span class="brand-text">
-          <strong>������ �������</strong>
-          <small>����� �����</small>
+          <strong>Добрич Събития</strong>
+          <small>админ табло</small>
         </span>
       </a>
       <div class="header-actions">
-        <span class="badge" id="userBadge">�</span>
-        <a class="btn btn-ghost admin-back-link" href="/">Към сайта</a>
-        <button class="btn btn-ghost" id="logoutBtn" type="button">�����</button>
+        <span class="badge" id="userBadge">—</span>
+        <a class="btn btn-ghost" href="/">Към сайта</a>
+        <button class="btn btn-ghost" id="logoutBtn" type="button">Изход</button>
       </div>
     </div>
   </header>
@@ -34,38 +34,38 @@
   <main class="container admin-main">
     <div class="admin-head">
       <div>
-        <h1>���������� �� �������</h1>
-        <p class="admin-sub">���� �������������� ������ ���� ��������.</p>
+        <h1>Управление на събития</h1>
+        <p class="admin-sub">Само администратори виждат тази страница.</p>
       </div>
-      <button class="btn btn-primary" id="newEventBtn" type="button">+ ���� �������</button>
+      <button class="btn btn-primary" id="newEventBtn" type="button">+ Ново събитие</button>
     </div>
 
     <div class="admin-stats" id="adminStats"></div>
 
     <div class="admin-tabs" role="tablist">
-      <button class="admin-tab active" data-tab="events" type="button">�������</button>
-      <button class="admin-tab" data-tab="import" type="button">������</button>
+      <button class="admin-tab active" data-tab="events" type="button">Събития</button>
+      <button class="admin-tab" data-tab="import" type="button">Импорт</button>
       <button class="admin-tab" data-tab="tickets" type="button">
-        ������ <span class="ticket-badge-count" id="pendingBadge" hidden>0</span>
+        Заявки <span class="ticket-badge-count" id="pendingBadge" hidden>0</span>
       </button>
-      <button class="admin-tab" data-tab="users" type="button">�����������</button>
+      <button class="admin-tab" data-tab="users" type="button">Потребители</button>
     </div>
 
-    <!-- ������� -->
+    <!-- СЪБИТИЯ -->
     <section class="admin-panel" id="panelEvents">
       <div class="admin-toolbar">
-        <input id="adminSearch" type="search" placeholder="����� �� ��������" />
+        <input id="adminSearch" type="search" placeholder="Търси по заглавие…" />
         <span class="admin-count" id="eventsCount"></span>
       </div>
       <div class="admin-table-wrap">
         <table class="admin-table">
           <thead>
             <tr>
-              <th>��������</th>
-              <th>���������</th>
-              <th>������</th>
-              <th>�����</th>
-              <th>���</th>
+              <th>Заглавие</th>
+              <th>Категория</th>
+              <th>Начало</th>
+              <th>Място</th>
+              <th>Тип</th>
               <th></th>
             </tr>
           </thead>
@@ -74,103 +74,99 @@
       </div>
     </section>
 
-    <!-- ������ -->
+    <!-- ИМПОРТ -->
     <section class="admin-panel" id="panelImport" hidden>
       <div class="scrape-box">
         <div class="scrape-head">
           <div>
-            <h3 class="scrape-title">����������� ��������� �� visit.dobrich.bg</h3>
+            <h3 class="scrape-title">Автоматично изтегляне от visit.dobrich.bg</h3>
             <p class="scrape-sub">
-              ����������� ������������ ������ �� ������ ������. ������� ������
-              ���������� ������� � ����, �����, ���� � ������.
+              Официалният туристически портал на Община Добрич. Изтегля всички
+              предстоящи събития с дати, места, цени и снимки.
             </p>
           </div>
           <button class="btn btn-primary" id="scrapeBtn" type="button">
-            ������� �������
+            Изтегли събития
           </button>
         </div>
-        <label class="scrape-check">
-          <input type="checkbox" id="scrapeReplace" checked />
-          <span>�������� ���������� (placeholder) �������</span>
-        </label>
         <div class="scrape-status" id="scrapeStatus" hidden></div>
       </div>
 
       <hr class="import-divider" />
 
       <p class="admin-hint">
-        ��� ������� ������ �� ���������� �� Facebook � �� ������� ���. ������������
-        �� ��������� <strong>����, �����, ���� � ���������</strong> �����������.
-        ����� ���������� � ���������, ����� �� ����������.
+        Копирай текста на публикацията от Facebook и го постави тук. Приложението
+        ще разпознае <strong>дата, място, цена и категория</strong> автоматично.
+        После преглеждаш и коригираш, преди да публикуваш.
       </p>
 
       <div class="import-layout">
         <div class="import-input">
           <label class="field">
-            <span>����� �� ������������</span>
+            <span>Текст на публикацията</span>
             <textarea id="importText" rows="14"
-                      placeholder="������� ��� ������ �� Facebook ������&#10;&#10;����.:&#10;������ ���� ���� 2026&#10;����������� �� 15 �������� �� 19:00 �.&#10;����� ������, ������&#10;����: 15 ��"></textarea>
+                      placeholder="Постави тук текста от Facebook поста…&#10;&#10;Напр.:&#10;Добрич Джаз Фест 2026&#10;Заповядайте на 15 декември от 19:00 ч.&#10;Летен театър, Добрич&#10;Вход: 15 лв"></textarea>
           </label>
           <div class="import-actions">
-            <button class="btn btn-primary" id="parseBtn" type="button">���������</button>
-            <button class="btn btn-ghost" id="clearImportBtn" type="button">�������</button>
+            <button class="btn btn-primary" id="parseBtn" type="button">Разпознай</button>
+            <button class="btn btn-ghost" id="clearImportBtn" type="button">Изчисти</button>
           </div>
         </div>
 
         <div class="import-result" id="importResult" hidden>
-          <h3 class="import-result-title">����������</h3>
+          <h3 class="import-result-title">Разпознато</h3>
           <div class="import-confidence" id="importConfidence"></div>
           <div class="import-warnings" id="importWarnings" hidden></div>
           <div class="import-preview" id="importPreview"></div>
           <div class="import-actions">
             <button class="btn btn-primary" id="importPublishBtn" type="button">
-              ���������� ��������
+              Публикувай директно
             </button>
             <button class="btn btn-ghost" id="importEditBtn" type="button">
-              ��������� � ���������
+              Прегледай и коригирай
             </button>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ������ -->
+    <!-- ЗАЯВКИ -->
     <section class="admin-panel" id="panelTickets" hidden>
       <p class="admin-hint">
-        ������������� ������� ������ �� �������. ����� �� <strong>����������</strong>
-        �������� ����� �� � ������� � ���� ������������� ������� �� � ����������.
+        Потребителите подават заявки за събития. Можеш да <strong>редактираш</strong>
+        заявката преди да я одобриш — така публикуваното събитие ще е коригирано.
       </p>
       <div class="ticket-filter" id="ticketFilter">
         <button class="filter-chip active" data-status="pending" type="button">
-          ������ <span class="n" id="countPending">0</span>
+          Чакащи <span class="n" id="countPending">0</span>
         </button>
         <button class="filter-chip" data-status="approved" type="button">
-          �������� <span class="n" id="countApproved">0</span>
+          Одобрени <span class="n" id="countApproved">0</span>
         </button>
         <button class="filter-chip" data-status="rejected" type="button">
-          �������� <span class="n" id="countRejected">0</span>
+          Отказани <span class="n" id="countRejected">0</span>
         </button>
         <button class="filter-chip" data-status="" type="button">
-          ������ <span class="n" id="countAll">0</span>
+          Всички <span class="n" id="countAll">0</span>
         </button>
       </div>
       <div id="ticketsList"></div>
     </section>
 
-    <!-- ����������� -->
+    <!-- ПОТРЕБИТЕЛИ -->
     <section class="admin-panel" id="panelUsers" hidden>
       <p class="admin-hint">
-        ����� ����������� ������ ���� �� �����, �� <strong>�� ����</strong> �� ���������
-        �������. ������� �� ����� ���.
+        Всеки регистриран акаунт може да влиза, но <strong>не може</strong> да публикува
+        събития. Правата се дават тук.
       </p>
       <div class="admin-table-wrap">
         <table class="admin-table">
           <thead>
             <tr>
-              <th>�����</th>
-              <th>����� �� ����</th>
-              <th>����</th>
-              <th>�����������</th>
+              <th>Имейл</th>
+              <th>Начин на вход</th>
+              <th>Роля</th>
+              <th>Регистриран</th>
               <th></th>
             </tr>
           </thead>
@@ -180,81 +176,81 @@
     </section>
   </main>
 
-  <!-- ����� �� ������� -->
+  <!-- МОДАЛ ЗА СЪБИТИЕ -->
   <div class="modal" id="eventModal" hidden>
     <div class="modal-backdrop" data-close></div>
     <div class="modal-card admin-modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-      <button class="modal-close" data-close aria-label="�������">?</button>
+      <button class="modal-close" data-close aria-label="Затвори">✕</button>
       <div class="modal-body">
-        <h2 id="modalTitle">���� �������</h2>
+        <h2 id="modalTitle">Ново събитие</h2>
         <div class="auth-alert" id="formAlert" hidden></div>
         <form id="eventForm">
           <div class="form-grid">
             <label class="field span-2">
-              <span>�������� *</span>
+              <span>Заглавие *</span>
               <input id="fTitle" required maxlength="200" />
             </label>
             <label class="field span-2">
-              <span>��������</span>
+              <span>Описание</span>
               <textarea id="fDescription" rows="3"></textarea>
             </label>
             <label class="field">
-              <span>���������</span>
+              <span>Категория</span>
               <select id="fCategory">
-                <option>������</option>
-                <option>������</option>
-                <option>�������</option>
-                <option>�����</option>
-                <option>�����</option>
-                <option>�����������</option>
-                <option>����</option>
-                <option>������</option>
-                <option>�������</option>
-                <option selected>�����</option>
+                <option>Музика</option>
+                <option>Театър</option>
+                <option>Изложба</option>
+                <option>Спорт</option>
+                <option>Храна</option>
+                <option>Образование</option>
+                <option>Кино</option>
+                <option>Детски</option>
+                <option>Общност</option>
+                <option selected>Друго</option>
               </select>
             </label>
             <label class="field">
-              <span>����</span>
-              <input id="fPrice" placeholder="��������� / 15 ��" />
+              <span>Цена</span>
+              <input id="fPrice" placeholder="Безплатно / 15 лв" />
             </label>
             <label class="field">
-              <span>������ *</span>
+              <span>Начало *</span>
               <input id="fStart" type="datetime-local" required />
             </label>
             <label class="field">
-              <span>����</span>
+              <span>Край</span>
               <input id="fEnd" type="datetime-local" />
             </label>
             <label class="field">
-              <span>�����</span>
+              <span>Място</span>
               <input id="fVenue" />
             </label>
             <label class="field">
-              <span>�����</span>
+              <span>Адрес</span>
               <input id="fAddress" />
             </label>
             <label class="field">
-              <span>�����������</span>
+              <span>Организатор</span>
               <input id="fOrganizer" />
             </label>
             <label class="field">
-              <span>���� ��� ����������</span>
-              <input id="fSourceUrl" placeholder="https://facebook.com/�" />
+              <span>Линк към публикация</span>
+              <input id="fSourceUrl" placeholder="https://facebook.com/…" />
             </label>
             <label class="field span-2">
-              <span>������ (��������� ��� �������)</span>
-              <input id="fTags" placeholder="����, �������" />
+              <span>Тагове (разделени със запетая)</span>
+              <input id="fTags" placeholder="джаз, концерт" />
             </label>
           </div>
           <div class="modal-actions">
-            <button class="btn btn-primary" id="saveEventBtn" type="submit">������</button>
-            <button class="btn btn-ghost" data-close type="button">�����</button>
+            <button class="btn btn-primary" id="saveEventBtn" type="submit">Запази</button>
+            <button class="btn btn-ghost" data-close type="button">Отказ</button>
           </div>
         </form>
       </div>
     </div>
   </div>
 
-  <script src="/static/admin.js?v=13"></script>
+  <script src="/static/admin.js?v=15"></script>
 </body>
 </html>

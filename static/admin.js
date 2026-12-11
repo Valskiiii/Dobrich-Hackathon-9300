@@ -640,10 +640,7 @@ async function scrapeEvents() {
   try {
     const result = await api("/api/admin/scrape", {
       method: "POST",
-      body: JSON.stringify({
-        limit: 100,
-        replace_placeholders: el("scrapeReplace").checked,
-      }),
+      body: JSON.stringify({ limit: 100 }),
     });
 
     const parts = [
@@ -651,9 +648,6 @@ async function scrapeEvents() {
       `нови: ${result.created}`,
       `обновени: ${result.updated}`,
     ];
-    if (result.removed_placeholders) {
-      parts.push(`премахнати примерни: ${result.removed_placeholders}`);
-    }
     parts.push(`общо в сайта: ${result.total_events}`);
 
     status.textContent = parts.join(" · ");

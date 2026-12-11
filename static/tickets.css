@@ -343,23 +343,6 @@
   line-height: 1.55;
 }
 
-.scrape-check {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.9rem;
-  font-size: 0.8rem;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.scrape-check input {
-  accent-color: var(--accent);
-  width: 15px;
-  height: 15px;
-  cursor: pointer;
-}
-
 .scrape-status {
   margin-top: 0.9rem;
   padding: 0.7rem 0.9rem;
