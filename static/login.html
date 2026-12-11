@@ -7,8 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=4" />
-  <link rel="stylesheet" href="/static/auth.css?v=4" />
+  <link rel="stylesheet" href="/static/styles.css?v=6" />
+  <link rel="stylesheet" href="/static/auth.css?v=6" />
 </head>
 <body class="auth-body">
   <div class="bg-glow" aria-hidden="true"></div>
@@ -35,15 +35,15 @@
 
       <form id="authForm" novalidate>
         <label class="field">
-          <span>Имейл</span>
-          <input id="email" type="email" name="email" autocomplete="email"
-                 placeholder="ime@primer.bg" required />
+          <span id="identifierLabel">Потребителско име или имейл</span>
+          <input id="email" type="text" name="email" autocomplete="username"
+                 placeholder="admin" required />
         </label>
 
         <label class="field">
           <span>Парола</span>
           <input id="password" type="password" name="password"
-                 autocomplete="current-password" placeholder="поне 8 символа" required />
+                 autocomplete="current-password" placeholder="парола" required />
         </label>
 
         <label class="field" id="confirmWrap" hidden>
@@ -79,8 +79,12 @@
       Регистрацията е само с имейл и парола. Акаунтът <strong>не</strong> дава право
       да публикува събития — това е запазено за администратори.
     </p>
+
+    <p class="auth-demo">
+      Демо админ: <code>admin</code> / <code>admin@123</code>
+    </p>
   </main>
 
-  <script src="/static/auth.js?v=4"></script>
+  <script src="/static/auth.js?v=6"></script>
 </body>
 </html>

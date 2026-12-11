@@ -52,7 +52,30 @@ def _startup() -> None:
         for event in build_placeholder_events():
             db.save_event(event)
     _bootstrap_admin()
+    _ensure_default_admin()
     _load_index()
+
+
+def _ensure_default_admin() -> None:
+    """Гарантира, че съществува прост вход `admin` / `admin@123`.
+
+    Ако акаунтът вече съществува, не пипаме паролата му — само гарантираме
+    админ права. Така смяна на паролата през CLI остава валидна.
+    """
+    existing = db.get_user_by_email("admin")
+    if existing:
+        if not existing["is_admin"]:
+            db.set_admin(existing["id"], True)
+        return
+
+    try:
+        db.create_user(
+            "admin",
+            password_hash=auth.hash_password("admin@123"),
+            is_admin=True,
+        )
+    except Exception:  # noqa: BLE001 — не бива да спира старта
+        pass
 
 
 def _bootstrap_admin() -> None:
@@ -185,10 +208,10 @@ def auth_register(payload: RegisterRequest, response: Response) -> AuthResponse:
 
 @app.post("/api/auth/login", response_model=AuthResponse)
 def auth_login(payload: LoginRequest, response: Response) -> AuthResponse:
-    email = auth.validate_email(payload.email)
-    user = db.get_user_by_email(email)
+    identifier = auth.validate_login_identifier(payload.email)
+    user = db.get_user_by_email(identifier)
     if not user:
-        raise HTTPException(status_code=401, detail="Грешен имейл или парола")
+        raise HTTPException(status_code=401, detail="Грешно потребителско име или парола")
 
     stored = db.get_password_hash(user["id"])
     if not stored:
@@ -197,7 +220,7 @@ def auth_login(payload: LoginRequest, response: Response) -> AuthResponse:
             detail="Този акаунт използва вход с Google. Използвай бутона „Продължи с Google“.",
         )
     if not auth.verify_password(payload.password, stored):
-        raise HTTPException(status_code=401, detail="Грешен имейл или парола")
+        raise HTTPException(status_code=401, detail="Грешно потребителско име или парола")
 
     token = auth.start_session(user["id"])
     auth.set_session_cookie(response, token)

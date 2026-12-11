@@ -7,15 +7,21 @@ let mode = "login";
 const COPY = {
   login: {
     title: "Добре дошъл отново",
-    sub: "Влез, за да следиш събитията в Добрич.",
+    sub: "Влез с потребителско име или имейл.",
     submit: "Влез",
     endpoint: "/api/auth/login",
+    label: "Потребителско име или имейл",
+    placeholder: "admin",
+    type: "text",
   },
   register: {
     title: "Създай акаунт",
     sub: "Само имейл и парола — без име, без излишни данни.",
     submit: "Регистрирай се",
     endpoint: "/api/auth/register",
+    label: "Имейл",
+    placeholder: "ime@primer.bg",
+    type: "email",
   },
 };
 
@@ -27,6 +33,9 @@ function setMode(next) {
   el("authTitle").textContent = copy.title;
   el("authSub").textContent = copy.sub;
   el("submitBtn").textContent = copy.submit;
+  el("identifierLabel").textContent = copy.label;
+  el("email").type = copy.type;
+  el("email").placeholder = copy.placeholder;
   el("confirmWrap").hidden = mode === "login";
   el("password").setAttribute(
     "autocomplete",
@@ -62,7 +71,7 @@ async function submit(event) {
   const password2 = el("password2").value;
 
   if (!email || !password) {
-    showAlert("Попълни имейл и парола.");
+    showAlert("Попълни потребителско име и парола.");
     return;
   }
   if (mode === "register") {

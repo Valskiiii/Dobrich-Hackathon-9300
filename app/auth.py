@@ -78,6 +78,23 @@ def validate_email(email: str) -> str:
     return email
 
 
+def validate_login_identifier(value: str) -> str:
+    """Приема имейл ИЛИ просто потребителско име (напр. `admin`)."""
+    value = (value or "").strip().lower()
+    if not value:
+        raise HTTPException(status_code=400, detail="Въведи имейл или потребителско име")
+    if len(value) > 254:
+        raise HTTPException(status_code=400, detail="Твърде дълго потребителско име")
+    if "@" in value:
+        return validate_email(value)
+    # Потребителско име: букви, цифри, точка, тире, долна черта.
+    import re
+
+    if not re.fullmatch(r"[a-z0-9._-]{2,64}", value):
+        raise HTTPException(status_code=400, detail="Невалидно потребителско име")
+    return value
+
+
 def validate_password(password: str) -> str:
     if not password or len(password) < 8:
         raise HTTPException(status_code=400, detail="Паролата трябва да е поне 8 символа")

@@ -210,6 +210,22 @@
 }
 .auth-legal strong { color: var(--text-dim); }
 
+.auth-demo {
+  margin: 0.6rem 0 0;
+  text-align: center;
+  font-size: 0.74rem;
+  color: var(--text-faint);
+}
+.auth-demo code {
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 0.72rem;
+  color: var(--accent-2);
+  background: rgba(34, 211, 238, 0.1);
+  border: 1px solid rgba(34, 211, 238, 0.22);
+  border-radius: 5px;
+  padding: 0.1rem 0.35rem;
+}
+
 @media (max-width: 480px) {
   .auth-card { padding: 1.4rem; }
   .auth-title { font-size: 1.25rem; }
