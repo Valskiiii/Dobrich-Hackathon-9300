@@ -1,0 +1,312 @@
+"""SQLite хранилище за потребители, сесии и събития.
+
+Използва се един файл (`data/app.db` по подразбиране, конфигурируем през
+`DB_PATH`). Всяка операция отваря собствена връзка — достатъчно за мащаба
+на приложението и безопасно при многопоточен достъп от FastAPI.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sqlite3
+import uuid
+from contextlib import contextmanager
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any, Iterator
+
+from .models import Event
+
+DEFAULT_DB = Path(__file__).resolve().parent.parent / "data" / "app.db"
+DB_PATH = Path(os.getenv("DB_PATH", str(DEFAULT_DB)))
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+    id            TEXT PRIMARY KEY,
+    email         TEXT NOT NULL UNIQUE,
+    password_hash TEXT,
+    provider      TEXT NOT NULL DEFAULT 'password',
+    is_admin      INTEGER NOT NULL DEFAULT 0,
+    created_at    TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+    token      TEXT PRIMARY KEY,
+    user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+
+CREATE TABLE IF NOT EXISTS events (
+    id             TEXT PRIMARY KEY,
+    title          TEXT NOT NULL,
+    description    TEXT NOT NULL DEFAULT '',
+    category       TEXT NOT NULL DEFAULT 'Друго',
+    start          TEXT NOT NULL,
+    end            TEXT,
+    venue          TEXT NOT NULL DEFAULT '',
+    address        TEXT NOT NULL DEFAULT '',
+    price          TEXT,
+    organizer      TEXT NOT NULL DEFAULT '',
+    source_url     TEXT NOT NULL DEFAULT '',
+    image_url      TEXT,
+    tags           TEXT NOT NULL DEFAULT '[]',
+    posted_at      TEXT,
+    is_placeholder INTEGER NOT NULL DEFAULT 0,
+    created_by     TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_events_start ON events(start);
+"""
+
+
+@contextmanager
+def connect() -> Iterator[sqlite3.Connection]:
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(DB_PATH, timeout=10)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def init_db() -> None:
+    with connect() as conn:
+        conn.executescript(SCHEMA)
+
+
+# ---------------------------------------------------------------------- #
+# Потребители
+# ---------------------------------------------------------------------- #
+def _row_to_user(row: sqlite3.Row) -> dict[str, Any]:
+    return {
+        "id": row["id"],
+        "email": row["email"],
+        "provider": row["provider"],
+        "is_admin": bool(row["is_admin"]),
+        "created_at": row["created_at"],
+        "has_password": bool(row["password_hash"]),
+    }
+
+
+def create_user(
+    email: str,
+    *,
+    password_hash: str | None = None,
+    provider: str = "password",
+    is_admin: bool = False,
+) -> dict[str, Any]:
+    email = email.strip().lower()
+    user_id = uuid.uuid4().hex
+    with connect() as conn:
+        conn.execute(
+            "INSERT INTO users (id, email, password_hash, provider, is_admin, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (user_id, email, password_hash, provider, int(is_admin), datetime.now().isoformat()),
+        )
+    return get_user_by_id(user_id)  # type: ignore[return-value]
+
+
+def get_user_by_email(email: str) -> dict[str, Any] | None:
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM users WHERE email = ?", (email.strip().lower(),)
+        ).fetchone()
+    return _row_to_user(row) if row else None
+
+
+def get_user_by_id(user_id: str) -> dict[str, Any] | None:
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+    return _row_to_user(row) if row else None
+
+
+def get_password_hash(user_id: str) -> str | None:
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT password_hash FROM users WHERE id = ?", (user_id,)
+        ).fetchone()
+    return row["password_hash"] if row else None
+
+
+def list_users() -> list[dict[str, Any]]:
+    with connect() as conn:
+        rows = conn.execute("SELECT * FROM users ORDER BY created_at").fetchall()
+    return [_row_to_user(r) for r in rows]
+
+
+def set_admin(user_id: str, is_admin: bool) -> bool:
+    with connect() as conn:
+        cur = conn.execute(
+            "UPDATE users SET is_admin = ? WHERE id = ?", (int(is_admin), user_id)
+        )
+    return cur.rowcount > 0
+
+
+def count_admins() -> int:
+    with connect() as conn:
+        row = conn.execute("SELECT COUNT(*) AS n FROM users WHERE is_admin = 1").fetchone()
+    return int(row["n"])
+
+
+def upsert_oauth_user(email: str, provider: str) -> dict[str, Any]:
+    """Намира или създава потребител от OAuth доставчик (без парола)."""
+    existing = get_user_by_email(email)
+    if existing:
+        return existing
+    return create_user(email, provider=provider)
+
+
+# ---------------------------------------------------------------------- #
+# Сесии
+# ---------------------------------------------------------------------- #
+def create_session(user_id: str, *, days: int = 30) -> str:
+    import secrets
+
+    token = secrets.token_urlsafe(32)
+    now = datetime.now()
+    with connect() as conn:
+        conn.execute(
+            "INSERT INTO sessions (token, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
+            (token, user_id, now.isoformat(), (now + timedelta(days=days)).isoformat()),
+        )
+    return token
+
+
+def get_session_user(token: str) -> dict[str, Any] | None:
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id "
+            "WHERE s.token = ? AND s.expires_at > ?",
+            (token, datetime.now().isoformat()),
+        ).fetchone()
+    return _row_to_user(row) if row else None
+
+
+def delete_session(token: str) -> None:
+    with connect() as conn:
+        conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
+
+
+def purge_expired_sessions() -> None:
+    with connect() as conn:
+        conn.execute("DELETE FROM sessions WHERE expires_at <= ?", (datetime.now().isoformat(),))
+
+
+# ---------------------------------------------------------------------- #
+# Събития
+# ---------------------------------------------------------------------- #
+def _parse_dt(value: str | None) -> datetime | None:
+    """Парсва ISO дата и я привежда към локално naive време.
+
+    Индексът работи с naive дати; админ API-то приема ISO с timezone (`Z`),
+    затова тук конвертираме, за да няма сравнения между aware и naive.
+    """
+    if not value:
+        return None
+    dt = datetime.fromisoformat(value)
+    if dt.tzinfo is not None:
+        dt = dt.astimezone().replace(tzinfo=None)
+    return dt
+
+
+def _row_to_event(row: sqlite3.Row) -> Event:
+    return Event(
+        id=row["id"],
+        title=row["title"],
+        description=row["description"],
+        category=row["category"],
+        start=_parse_dt(row["start"]),  # type: ignore[arg-type]
+        end=_parse_dt(row["end"]),
+        venue=row["venue"],
+        address=row["address"],
+        price=row["price"],
+        organizer=row["organizer"],
+        source_url=row["source_url"],
+        image_url=row["image_url"],
+        tags=json.loads(row["tags"] or "[]"),
+        posted_at=_parse_dt(row["posted_at"]),
+        is_placeholder=bool(row["is_placeholder"]),
+    )
+
+
+def list_events() -> list[Event]:
+    with connect() as conn:
+        rows = conn.execute("SELECT * FROM events ORDER BY start").fetchall()
+    return [_row_to_event(r) for r in rows]
+
+
+def get_event(event_id: str) -> Event | None:
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM events WHERE id = ?", (event_id,)).fetchone()
+    return _row_to_event(row) if row else None
+
+
+def save_event(event: Event, *, created_by: str | None = None) -> Event:
+    # Съхраняваме naive локално време, за да е консистентно с индекса.
+    start = _parse_dt(event.start.isoformat())
+    end = _parse_dt(event.end.isoformat()) if event.end else None
+    posted = _parse_dt(event.posted_at.isoformat()) if event.posted_at else None
+
+    with connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO events (id, title, description, category, start, end, venue, address,
+                                price, organizer, source_url, image_url, tags, posted_at,
+                                is_placeholder, created_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                title=excluded.title, description=excluded.description,
+                category=excluded.category, start=excluded.start, end=excluded.end,
+                venue=excluded.venue, address=excluded.address, price=excluded.price,
+                organizer=excluded.organizer, source_url=excluded.source_url,
+                image_url=excluded.image_url, tags=excluded.tags,
+                posted_at=excluded.posted_at, is_placeholder=excluded.is_placeholder
+            """,
+            (
+                event.id,
+                event.title,
+                event.description,
+                event.category,
+                start.isoformat() if start else event.start.isoformat(),
+                end.isoformat() if end else None,
+                event.venue,
+                event.address,
+                event.price,
+                event.organizer,
+                event.source_url,
+                event.image_url,
+                json.dumps(event.tags, ensure_ascii=False),
+                posted.isoformat() if posted else None,
+                int(event.is_placeholder),
+                created_by,
+            ),
+        )
+    return event
+
+
+def delete_event(event_id: str) -> bool:
+    with connect() as conn:
+        cur = conn.execute("DELETE FROM events WHERE id = ?", (event_id,))
+    return cur.rowcount > 0
+
+
+def delete_placeholder_events() -> int:
+    with connect() as conn:
+        cur = conn.execute("DELETE FROM events WHERE is_placeholder = 1")
+    return cur.rowcount
+
+
+def count_events() -> int:
+    with connect() as conn:
+        row = conn.execute("SELECT COUNT(*) AS n FROM events").fetchone()
+    return int(row["n"])

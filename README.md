@@ -3,8 +3,8 @@
 Приложение, което събира събития от местните Facebook групи за Добрич,
 индексира ги и ги показва подредени — по дата, категория, място и цена.
 
-> **Статус:** работи с **плейсхолдър данни**. Реалното извличане от Facebook
-> ще бъде добавено по-късно (виж `app/facebook_source.py`).
+> **Статус:** работи с **плейсхолдър данни** в SQLite. Реалното извличане от
+> Facebook ще бъде добавено по-късно (виж `app/facebook_source.py`).
 
 ## Стартиране
 
@@ -12,11 +12,15 @@
 # 1. Инсталирай зависимостите (веднъж)
 & '.venv\Scripts\python.exe' -m pip install -r requirements.txt
 
-# 2. Пусни сървъра
+# 2. Създай първи администратор (веднъж)
+& '.venv\Scripts\python.exe' -m app.admin_cli create-admin admin@dobrich.bg моятапарола
+
+# 3. Пусни сървъра
 & '.venv\Scripts\python.exe' main.py
 ```
 
-Отвори <http://127.0.0.1:8000>.
+Отвори <http://127.0.0.1:8000>. Вход: <http://127.0.0.1:8000/login>.
+Админ табло: <http://127.0.0.1:8000/admin>.
 
 Алтернативно:
 
@@ -32,10 +36,52 @@
 | `app/main.py` | FastAPI приложение: API + сервиране на frontend-а. |
 | `app/models.py` | Pydantic модели (`Event`, отговори, статистики). |
 | `app/index.py` | Индекс в паметта: търсене, филтри, сортиране, агрегати. |
-| `app/placeholder_data.py` | Примерните 14 събития (датите се смятат спрямо днес). |
+| `app/db.py` | SQLite: потребители, сесии, събития. |
+| `app/auth.py` | Пароли (scrypt), сесийни бисквитки, Google OAuth. |
+| `app/admin_cli.py` | CLI за даване/отнемане на админ права. |
+| `app/placeholder_data.py` | Примерните 15 събития (датите се смятат спрямо днес). |
 | `app/facebook_source.py` | Stub за бъдещото извличане от Facebook. |
 | `static/` | Frontend: HTML + CSS + vanilla JS (без build стъпка). |
 | `Dockerfile`, `Procfile`, `render.yaml`, `fly.toml` | Готови конфигурации за хостинг. |
+
+## Акаунти и права
+
+- **Всеки** може да се регистрира само с **имейл и парола** (без име).
+- Регистрираният акаунт **не може** да публикува събития — вижда само сайта.
+- **Само администратори** имат достъп до `/admin` и могат да създават,
+  редактират и трият събития, както и да дават админ права на други.
+
+### Първи администратор
+
+```powershell
+& '.venv\Scripts\python.exe' -m app.admin_cli create-admin admin@dobrich.bg моятапарола
+```
+
+Други команди:
+
+```powershell
+& '.venv\Scripts\python.exe' -m app.admin_cli list
+& '.venv\Scripts\python.exe' -m app.admin_cli grant  ime@primer.bg
+& '.venv\Scripts\python.exe' -m app.admin_cli revoke ime@primer.bg
+```
+
+След това влез на <http://127.0.0.1:8000/login> и отвори `/admin`.
+
+### Вход с Google (по избор)
+
+1. Копирай `.env.example` като `.env`.
+2. В <https://console.cloud.google.com/apis/credentials> създай **OAuth client ID**
+   (Web application) и добави redirect URI:
+   - локално: `http://127.0.0.1:8000/auth/google/callback`
+   - на хостинг: `https://ТВОЯ-ДОМЕЙН/auth/google/callback`
+3. Попълни `GOOGLE_CLIENT_ID` и `GOOGLE_CLIENT_SECRET` в `.env`.
+4. Рестартирай сървъра.
+
+Без тези стойности бутонът „Продължи с Google“ остава видим, но показва
+съобщение, че входът още не е конфигуриран.
+
+> Google акаунтите се създават автоматично при първи вход и **също не са
+> администратори** — права се дават през `/admin` или през CLI-я.
 
 ## API
 
@@ -45,8 +91,20 @@
 | `GET` | `/api/events/{id}` | Детайли за едно събитие. |
 | `GET` | `/api/categories` | Категории с брой събития. |
 | `GET` | `/api/stats` | Обобщение (предстоящи, тази седмица, следващо). |
-| `POST` | `/api/reindex` | Преизчислява индекса. |
 | `GET` | `/api/health` | Проверка на състоянието. |
+| `GET` | `/api/auth/me` | Текущ потребител (401 ако няма сесия). |
+| `POST` | `/api/auth/register` | Регистрация с имейл + парола. |
+| `POST` | `/api/auth/login` | Вход с имейл + парола. |
+| `POST` | `/api/auth/logout` | Изход. |
+| `GET` | `/auth/google` | Стартира Google OAuth. |
+| `GET` | `/auth/google/callback` | Връщане от Google. |
+| `GET` | `/api/admin/events` | **Админ:** всички събития. |
+| `POST` | `/api/admin/events` | **Админ:** ново събитие. |
+| `PUT` | `/api/admin/events/{id}` | **Админ:** редакция. |
+| `DELETE` | `/api/admin/events/{id}` | **Админ:** изтриване. |
+| `GET` | `/api/admin/users` | **Админ:** списък потребители. |
+| `POST` | `/api/admin/users/{id}/admin` | **Админ:** дай права. |
+| `DELETE` | `/api/admin/users/{id}/admin` | **Админ:** отнеми права. |
 
 ### Параметри на `/api/events`
 
@@ -95,6 +153,15 @@ backend. GitHub служи като хранилище на кода, а сам�
 
 > Безплатният план на Render заспива след ~15 мин неактивност; първото
 > отваряне след това отнема ~30 сек.
+
+> **Важно за хостинг:** SQLite файлът (`data/app.db`) не се запазва при
+> рестарт на безплатния план. За трайни данни добави Render Disk (или
+> премини към Postgres). За демо е достатъчно — при старт се seed-ват
+> плейсхолдър събитията.
+
+> **Първи админ на хостинг:** след deploy отвори Render Shell и пусни
+> `python -m app.admin_cli create-admin твоя@имейл парола`. Или задай
+> `ADMIN_EMAIL` / `ADMIN_PASSWORD` като env променливи (виж по-долу).
 
 ### Railway
 

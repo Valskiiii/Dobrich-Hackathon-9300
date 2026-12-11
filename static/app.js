@@ -4,7 +4,8 @@ const API = {
   events: "/api/events",
   categories: "/api/categories",
   stats: "/api/stats",
-  reindex: "/api/reindex",
+  me: "/api/auth/me",
+  logout: "/api/auth/logout",
 };
 
 const PAGE_SIZE = 12;
@@ -410,19 +411,6 @@ function init() {
   el("loadMoreBtn").addEventListener("click", () => loadEvents({ append: true }));
   el("resetBtn").addEventListener("click", resetFilters);
 
-  el("reindexBtn").addEventListener("click", async () => {
-    const btn = el("reindexBtn");
-    btn.disabled = true;
-    btn.textContent = "Обновява…";
-    try {
-      await fetch(API.reindex, { method: "POST" });
-      await Promise.all([loadStats(), loadCategories(), loadEvents()]);
-    } finally {
-      btn.disabled = false;
-      btn.textContent = "Обнови индекса";
-    }
-  });
-
   el("eventModal").addEventListener("click", (e) => {
     if (e.target.hasAttribute("data-close")) closeModal();
   });
@@ -430,9 +418,60 @@ function init() {
     if (e.key === "Escape" && !el("eventModal").hidden) closeModal();
   });
 
+  initAuth();
+
   loadStats();
   loadCategories();
   loadEvents();
+}
+
+/* ------------------------------ Auth ------------------------------ */
+
+async function initAuth() {
+  const loginLink = el("loginLink");
+  const userMenu = el("userMenu");
+  const adminLink = el("adminLink");
+  const chip = el("userChip");
+  const dropdown = el("userDropdown");
+
+  let me = null;
+  try {
+    const res = await fetch(API.me);
+    if (res.ok) me = (await res.json()).user;
+  } catch {
+    /* офлайн */
+  }
+
+  if (!me) {
+    loginLink.hidden = false;
+    userMenu.hidden = true;
+    adminLink.hidden = true;
+    return;
+  }
+
+  loginLink.hidden = true;
+  userMenu.hidden = false;
+  el("userEmail").textContent = me.email;
+  el("userAvatar").textContent = me.email.charAt(0);
+  adminLink.hidden = !me.is_admin;
+  el("dropdownAdmin").hidden = !me.is_admin;
+
+  chip.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const open = dropdown.hidden;
+    dropdown.hidden = !open;
+    chip.setAttribute("aria-expanded", String(open));
+  });
+
+  document.addEventListener("click", () => {
+    dropdown.hidden = true;
+    chip.setAttribute("aria-expanded", "false");
+  });
+
+  el("logoutBtn").addEventListener("click", async () => {
+    await fetch(API.logout, { method: "POST" });
+    location.reload();
+  });
 }
 
 document.addEventListener("DOMContentLoaded", init);

@@ -2,15 +2,27 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+import secrets
+from datetime import datetime
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from .index import CATEGORY_ICONS, EventIndex
-from .models import CategoryInfo, Event, EventListResponse, StatsResponse
+from . import auth, db
+from .index import EventIndex
+from .models import (
+    AuthResponse,
+    CategoryInfo,
+    Event,
+    EventInput,
+    EventListResponse,
+    LoginRequest,
+    RegisterRequest,
+    StatsResponse,
+    UserOut,
+)
 from .placeholder_data import build_placeholder_events
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -18,25 +30,75 @@ STATIC_DIR = BASE_DIR.parent / "static"
 
 app = FastAPI(
     title="Добрич Събития",
-    description="Индекс на събития от Facebook групи за Добрич (плейсхолдър данни).",
-    version="0.1.0",
+    description="Индекс на събития от Facebook групи за Добрич.",
+    version="0.2.0",
 )
 
-# Глобалният индекс. По-късно тук ще се зареждат реално извлечените събития.
-index = EventIndex(build_placeholder_events())
+# Глобалният индекс — пълни се от базата при старт.
+index = EventIndex()
 
 
-def _refresh_placeholder() -> None:
-    """Презарежда плейсхолдър данните (датите се преизчисляват спрямо днес)."""
-    index.reindex(build_placeholder_events())
+def _load_index() -> None:
+    """Зарежда събитията от базата в индекса в паметта."""
+    index.reindex(db.list_events())
+
+
+@app.on_event("startup")
+def _startup() -> None:
+    db.init_db()
+    db.purge_expired_sessions()
+    if db.count_events() == 0:
+        # Първо стартиране — seed-ваме плейсхолдър данните.
+        for event in build_placeholder_events():
+            db.save_event(event)
+    _bootstrap_admin()
+    _load_index()
+
+
+def _bootstrap_admin() -> None:
+    """Създава админ от `ADMIN_EMAIL`/`ADMIN_PASSWORD`, ако е зададено.
+
+    Удобно за хостинг, където няма лесен достъп до CLI. Ако акаунтът вече
+    съществува, само му се дават админ права.
+    """
+    import os
+
+    email = os.getenv("ADMIN_EMAIL", "").strip().lower()
+    password = os.getenv("ADMIN_PASSWORD", "")
+    if not email or not password:
+        return
+
+    existing = db.get_user_by_email(email)
+    if existing:
+        if not existing["is_admin"]:
+            db.set_admin(existing["id"], True)
+        return
+
+    try:
+        db.create_user(
+            email, password_hash=auth.hash_password(password), is_admin=True
+        )
+    except Exception:  # noqa: BLE001 — не бива да спира старта
+        pass
+
+
+def _user_out(user: dict) -> UserOut:
+    created = user.get("created_at")
+    return UserOut(
+        id=user["id"],
+        email=user["email"],
+        provider=user.get("provider", "password"),
+        is_admin=bool(user.get("is_admin")),
+        created_at=datetime.fromisoformat(created) if created else None,
+    )
 
 
 # ---------------------------------------------------------------------- #
-# API
+# Публично API
 # ---------------------------------------------------------------------- #
 @app.get("/api/health")
 def health() -> dict:
-    return {"status": "ok", "source": "placeholder"}
+    return {"status": "ok", "source": "db"}
 
 
 @app.get("/api/events", response_model=EventListResponse)
@@ -87,18 +149,187 @@ def list_categories(include_past: bool = False) -> list[CategoryInfo]:
 @app.get("/api/stats", response_model=StatsResponse)
 def get_stats() -> StatsResponse:
     data = index.stats()
-    return StatsResponse(source="placeholder", **data)
+    return StatsResponse(source="db", **data)
 
 
-@app.post("/api/reindex")
-def reindex() -> dict:
-    """Преизчислява индекса. Засега презарежда плейсхолдър данните."""
-    _refresh_placeholder()
+# ---------------------------------------------------------------------- #
+# Автентикация
+# ---------------------------------------------------------------------- #
+@app.get("/api/auth/me", response_model=AuthResponse)
+def auth_me(request: Request) -> AuthResponse:
+    user = auth.current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Няма активна сесия")
+    return AuthResponse(user=_user_out(user), google_enabled=auth.google_enabled())
+
+
+@app.get("/api/auth/google-status")
+def google_status() -> dict:
+    """Казва на frontend-а дали Google входът е конфигуриран."""
+    return {"enabled": auth.google_enabled()}
+
+
+@app.post("/api/auth/register", response_model=AuthResponse)
+def auth_register(payload: RegisterRequest, response: Response) -> AuthResponse:
+    email = auth.validate_email(payload.email)
+    password = auth.validate_password(payload.password)
+
+    if db.get_user_by_email(email):
+        raise HTTPException(status_code=409, detail="Вече има акаунт с този имейл")
+
+    user = db.create_user(email, password_hash=auth.hash_password(password))
+    token = auth.start_session(user["id"])
+    auth.set_session_cookie(response, token)
+    return AuthResponse(user=_user_out(user), google_enabled=auth.google_enabled())
+
+
+@app.post("/api/auth/login", response_model=AuthResponse)
+def auth_login(payload: LoginRequest, response: Response) -> AuthResponse:
+    email = auth.validate_email(payload.email)
+    user = db.get_user_by_email(email)
+    if not user:
+        raise HTTPException(status_code=401, detail="Грешен имейл или парола")
+
+    stored = db.get_password_hash(user["id"])
+    if not stored:
+        raise HTTPException(
+            status_code=400,
+            detail="Този акаунт използва вход с Google. Използвай бутона „Продължи с Google“.",
+        )
+    if not auth.verify_password(payload.password, stored):
+        raise HTTPException(status_code=401, detail="Грешен имейл или парола")
+
+    token = auth.start_session(user["id"])
+    auth.set_session_cookie(response, token)
+    return AuthResponse(user=_user_out(user), google_enabled=auth.google_enabled())
+
+
+@app.post("/api/auth/logout")
+def auth_logout(request: Request, response: Response) -> dict:
+    token = request.cookies.get(auth.SESSION_COOKIE)
+    if token:
+        db.delete_session(token)
+    auth.clear_session_cookie(response)
+    return {"status": "logged_out"}
+
+
+# --- Google OAuth ------------------------------------------------------ #
+@app.get("/auth/google")
+def google_login() -> RedirectResponse:
+    if not auth.google_enabled():
+        raise HTTPException(
+            status_code=503,
+            detail="Входът с Google не е конфигуриран (липсват GOOGLE_CLIENT_ID/SECRET).",
+        )
+    state = secrets.token_urlsafe(16)
+    response = RedirectResponse(auth.google_authorize_url(state))
+    response.set_cookie(
+        "oauth_state", state, max_age=600, httponly=True, samesite="lax", path="/"
+    )
+    return response
+
+
+@app.get("/auth/google/callback")
+def google_callback(
+    request: Request,
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+) -> RedirectResponse:
+    if error or not code:
+        return RedirectResponse("/login?error=google")
+    expected = request.cookies.get("oauth_state")
+    if not expected or not state or not secrets.compare_digest(expected, state):
+        return RedirectResponse("/login?error=state")
+
+    profile = auth.google_exchange_code(code)
+    user = db.upsert_oauth_user(profile["email"], provider="google")
+    token = auth.start_session(user["id"])
+
+    response = RedirectResponse("/")
+    auth.set_session_cookie(response, token)
+    response.delete_cookie("oauth_state", path="/")
+    return response
+
+
+# ---------------------------------------------------------------------- #
+# Админ API (само за is_admin)
+# ---------------------------------------------------------------------- #
+@app.get("/api/admin/events", response_model=list[Event])
+def admin_list_events(_: dict = Depends(auth.require_admin)) -> list[Event]:
+    return index.events
+
+
+@app.post("/api/admin/events", response_model=Event, status_code=201)
+def admin_create_event(
+    payload: EventInput, user: dict = Depends(auth.require_admin)
+) -> Event:
+    event = Event(
+        id=f"evt-{secrets.token_hex(6)}",
+        is_placeholder=False,
+        posted_at=datetime.now(),
+        **payload.model_dump(),
+    )
+    db.save_event(event, created_by=user["id"])
+    _load_index()
+    return event
+
+
+@app.put("/api/admin/events/{event_id}", response_model=Event)
+def admin_update_event(
+    event_id: str, payload: EventInput, _: dict = Depends(auth.require_admin)
+) -> Event:
+    existing = db.get_event(event_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail="Събитието не е намерено")
+    event = Event(
+        id=event_id,
+        is_placeholder=False,
+        posted_at=existing.posted_at or datetime.now(),
+        **payload.model_dump(),
+    )
+    db.save_event(event)
+    _load_index()
+    return event
+
+
+@app.delete("/api/admin/events/{event_id}")
+def admin_delete_event(event_id: str, _: dict = Depends(auth.require_admin)) -> dict:
+    if not db.delete_event(event_id):
+        raise HTTPException(status_code=404, detail="Събитието не е намерено")
+    _load_index()
+    return {"status": "deleted", "id": event_id}
+
+
+@app.post("/api/admin/reindex")
+def admin_reindex(_: dict = Depends(auth.require_admin)) -> dict:
+    _load_index()
     return {
         "status": "reindexed",
         "count": len(index.events),
         "last_indexed": index.last_indexed,
     }
+
+
+@app.get("/api/admin/users", response_model=list[UserOut])
+def admin_list_users(_: dict = Depends(auth.require_admin)) -> list[UserOut]:
+    return [_user_out(u) for u in db.list_users()]
+
+
+@app.post("/api/admin/users/{user_id}/admin")
+def admin_grant(user_id: str, _: dict = Depends(auth.require_admin)) -> dict:
+    if not db.set_admin(user_id, True):
+        raise HTTPException(status_code=404, detail="Потребителят не е намерен")
+    return {"status": "granted", "user_id": user_id}
+
+
+@app.delete("/api/admin/users/{user_id}/admin")
+def admin_revoke(user_id: str, user: dict = Depends(auth.require_admin)) -> dict:
+    if user_id == user["id"]:
+        raise HTTPException(status_code=400, detail="Не можеш да си отнемеш собствените права")
+    if not db.set_admin(user_id, False):
+        raise HTTPException(status_code=404, detail="Потребителят не е намерен")
+    return {"status": "revoked", "user_id": user_id}
 
 
 # ---------------------------------------------------------------------- #
@@ -108,9 +339,23 @@ if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
+def _page(filename: str) -> FileResponse:
+    path = STATIC_DIR / filename
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Страницата не е намерена")
+    return FileResponse(path)
+
+
 @app.get("/", include_in_schema=False)
 def serve_index() -> FileResponse:
-    index_file = STATIC_DIR / "index.html"
-    if not index_file.exists():
-        raise HTTPException(status_code=404, detail="Frontend не е намерен")
-    return FileResponse(index_file)
+    return _page("index.html")
+
+
+@app.get("/login", include_in_schema=False)
+def serve_login() -> FileResponse:
+    return _page("login.html")
+
+
+@app.get("/admin", include_in_schema=False)
+def serve_admin() -> FileResponse:
+    return _page("admin.html")
