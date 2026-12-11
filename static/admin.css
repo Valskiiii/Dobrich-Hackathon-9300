@@ -47,7 +47,11 @@
   gap: 0.4rem;
   border-bottom: 1px solid var(--border);
   margin-bottom: 1.2rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
+.admin-tabs::-webkit-scrollbar { display: none; }
 
 .admin-tab {
   font-family: inherit;
@@ -60,6 +64,8 @@
   padding: 0.65rem 0.9rem;
   cursor: pointer;
   transition: all 0.18s ease;
+  white-space: nowrap;
+  flex: 0 0 auto;
 }
 .admin-tab:hover { color: var(--text-dim); }
 .admin-tab.active { color: var(--text); border-bottom-color: var(--accent); }
@@ -225,4 +231,8 @@
   .form-grid { grid-template-columns: 1fr; }
   .admin-head h1 { font-size: 1.3rem; }
   .admin-toolbar input { min-width: 0; width: 100%; }
+  .admin-tab { padding: 0.6rem 0.7rem; font-size: 0.8rem; }
+  .scrape-head { flex-direction: column; }
+  .scrape-head .btn { width: 100%; }
+  .admin-back-link { display: none; }
 }

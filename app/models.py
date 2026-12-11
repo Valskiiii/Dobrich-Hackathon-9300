@@ -172,3 +172,21 @@ class ParsedEventOut(BaseModel):
     tags: list[str] = Field(default_factory=list)
     confidence: dict[str, str] = Field(default_factory=dict)
     warnings: list[str] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------------- #
+# Скрейп от visit.dobrich.bg
+# ---------------------------------------------------------------------- #
+class ScrapeRequest(BaseModel):
+    limit: int = Field(default=100, ge=1, le=100)
+    replace_placeholders: bool = True
+
+
+class ScrapeResult(BaseModel):
+    fetched: int = 0
+    created: int = 0
+    updated: int = 0
+    removed_placeholders: int = 0
+    total_events: int = 0
+    source: str = "visit.dobrich.bg"
+    events: list[Event] = Field(default_factory=list)

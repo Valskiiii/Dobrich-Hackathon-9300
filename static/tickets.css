@@ -309,6 +309,79 @@
   border: 1px solid var(--border);
 }
 
+/* --- Скрейп от visit.dobrich.bg --- */
+.scrape-box {
+  padding: 1.2rem;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+    135deg,
+    rgba(124, 92, 255, 0.12),
+    rgba(34, 211, 238, 0.08)
+  );
+  border: 1px solid rgba(124, 92, 255, 0.35);
+}
+
+.scrape-head {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.scrape-title {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+  letter-spacing: -0.01em;
+}
+
+.scrape-sub {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+  max-width: 52ch;
+  line-height: 1.55;
+}
+
+.scrape-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.scrape-check input {
+  accent-color: var(--accent);
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+
+.scrape-status {
+  margin-top: 0.9rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  background: rgba(34, 211, 238, 0.1);
+  border: 1px solid rgba(34, 211, 238, 0.3);
+  color: var(--text);
+}
+
+.scrape-status.is-error {
+  background: rgba(248, 113, 113, 0.12);
+  border-color: rgba(248, 113, 113, 0.35);
+}
+
+.import-divider {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 1.6rem 0 1.2rem;
+}
+
 .import-input textarea {
   font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
   font-size: 0.82rem;

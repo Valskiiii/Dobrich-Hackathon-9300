@@ -545,7 +545,6 @@ async function parsePost() {
     alert("Постави текст на публикация първи.");
     return;
   }
-
   const btn = el("parseBtn");
   btn.disabled = true;
   btn.textContent = "Разпознава…";
@@ -627,6 +626,51 @@ function importEdit() {
   el("fTitle").focus();
 }
 
+/* --------------------- Скрейп от visit.dobrich.bg --------------------- */
+
+async function scrapeEvents() {
+  const btn = el("scrapeBtn");
+  const status = el("scrapeStatus");
+
+  btn.disabled = true;
+  btn.textContent = "Изтегля…";
+  status.hidden = true;
+  status.classList.remove("is-error");
+
+  try {
+    const result = await api("/api/admin/scrape", {
+      method: "POST",
+      body: JSON.stringify({
+        limit: 100,
+        replace_placeholders: el("scrapeReplace").checked,
+      }),
+    });
+
+    const parts = [
+      `Изтеглени: ${result.fetched}`,
+      `нови: ${result.created}`,
+      `обновени: ${result.updated}`,
+    ];
+    if (result.removed_placeholders) {
+      parts.push(`премахнати примерни: ${result.removed_placeholders}`);
+    }
+    parts.push(`общо в сайта: ${result.total_events}`);
+
+    status.textContent = parts.join(" · ");
+    status.hidden = false;
+
+    await loadEvents();
+    renderStats();
+  } catch (err) {
+    status.textContent = err.message;
+    status.classList.add("is-error");
+    status.hidden = false;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Изтегли събития";
+  }
+}
+
 /* ------------------------------ Init ------------------------------ */
 
 function initTabs() {
@@ -663,6 +707,7 @@ async function init() {
   el("eventForm").addEventListener("submit", saveEvent);
 
   el("parseBtn").addEventListener("click", parsePost);
+  el("scrapeBtn").addEventListener("click", scrapeEvents);
   el("clearImportBtn").addEventListener("click", () => {
     el("importText").value = "";
     el("importResult").hidden = true;

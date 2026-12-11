@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import auth, db
+from .dobrich_source import DobrichSourceError, fetch_events
 from .index import EventIndex
 from .models import (
     AuthResponse,
@@ -22,6 +23,8 @@ from .models import (
     ParsedEventOut,
     ParsePostRequest,
     RegisterRequest,
+    ScrapeRequest,
+    ScrapeResult,
     StatsResponse,
     TicketInput,
     TicketOut,
@@ -465,6 +468,56 @@ def admin_reindex(_: dict = Depends(auth.require_admin)) -> dict:
         "count": len(index.events),
         "last_indexed": index.last_indexed,
     }
+
+
+# ---------------------------------------------------------------------- #
+# Скрейп от visit.dobrich.bg (админ)
+# ---------------------------------------------------------------------- #
+@app.post("/api/admin/scrape", response_model=ScrapeResult)
+def admin_scrape(
+    payload: ScrapeRequest | None = None,
+    _: dict = Depends(auth.require_admin),
+) -> ScrapeResult:
+    """Изтегля предстоящите събития от visit.dobrich.bg и ги запазва.
+
+    Сайтът е WordPress с плъгина The Events Calendar, който има публичен
+    REST API — данните са структурирани, така че няма HTML парсване.
+
+    Събитията се разпознават по стабилен id (`vd-<wp_id>`), така че
+    повторното изтегляне обновява съществуващите вместо да създава
+    дубликати.
+    """
+    options = payload or ScrapeRequest()
+
+    try:
+        fetched = fetch_events(limit=options.limit)
+    except DobrichSourceError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    created = updated = 0
+    for event in fetched:
+        if db.get_event(event.id):
+            updated += 1
+        else:
+            created += 1
+        db.save_event(event)
+
+    removed = 0
+    if options.replace_placeholders:
+        for existing in db.list_events():
+            if existing.is_placeholder:
+                db.delete_event(existing.id)
+                removed += 1
+
+    _load_index()
+    return ScrapeResult(
+        fetched=len(fetched),
+        created=created,
+        updated=updated,
+        removed_placeholders=removed,
+        total_events=len(index.events),
+        events=fetched,
+    )
 
 
 @app.get("/api/admin/users", response_model=list[UserOut])

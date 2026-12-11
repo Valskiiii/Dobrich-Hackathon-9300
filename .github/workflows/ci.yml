@@ -110,5 +110,9 @@ jobs:
               assert client.get(f"/api/events/{event_id}").json()["title"] == "CI заявка"
               assert client.get("/api/admin/tickets/stats").json()["approved"] == 1
 
+              # Скрейпът е само за админи (не викаме реалния сайт в CI).
+              client.post("/api/auth/logout")
+              assert client.post("/api/admin/scrape", json={}).status_code == 401
+
               print("OK:", events["total"], "събития,", len(cats), "категории, auth + тикети работят")
           PY
