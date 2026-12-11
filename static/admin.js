@@ -172,7 +172,10 @@ function renderTickets() {
           }
           ${
             t.status === "approved" && t.event_id
-              ? `<span class="ticket-admin-sub">Публикувано като събитие</span>`
+              ? `<button class="btn btn-primary" data-fb-post="${t.event_id}" type="button">
+                   Публикувай във Facebook
+                 </button>
+                 <span class="ticket-admin-sub">Публикувано като събитие</span>`
               : ""
           }
           <button class="icon-btn danger" data-delete-ticket="${t.id}" type="button">Изтрий</button>
@@ -193,6 +196,67 @@ function renderTickets() {
   wrap.querySelectorAll("[data-delete-ticket]").forEach((b) =>
     b.addEventListener("click", () => deleteTicket(b.dataset.deleteTicket))
   );
+  wrap.querySelectorAll("[data-fb-post]").forEach((b) =>
+    b.addEventListener("click", () => facebookPost(b.dataset.fbPost))
+  );
+}
+
+/* --------------------- Публикуване във Facebook --------------------- */
+
+async function facebookPost(eventId) {
+  try {
+    const data = await api(`/api/admin/events/${eventId}/facebook-post`);
+
+    el("fbText").value = data.text;
+    el("fbPageLink").href = data.page;
+    el("fbShareLink").href = data.share_url;
+    el("fbStatus").hidden = true;
+    el("fbModal").hidden = false;
+    document.body.style.overflow = "hidden";
+
+    // Опитваме да копираме веднага — така потребителят само поставя.
+    try {
+      await navigator.clipboard.writeText(data.text);
+      showFbStatus("✓ Текстът е копиран в клипборда.", "ok");
+    } catch {
+      showFbStatus("Копирай текста ръчно с бутона по-долу.", "warn");
+    }
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+function showFbStatus(msg, kind) {
+  const s = el("fbStatus");
+  s.textContent = msg;
+  s.className = "fb-status " + (kind === "ok" ? "is-ok" : "is-warn");
+  s.hidden = false;
+}
+
+function closeFbModal() {
+  el("fbModal").hidden = true;
+  document.body.style.overflow = "";
+}
+
+function initFbModal() {
+  el("fbModal").addEventListener("click", (e) => {
+    if (e.target.closest("[data-fb-close]")) closeFbModal();
+  });
+
+  el("fbCopyBtn").addEventListener("click", async () => {
+    const text = el("fbText").value;
+    try {
+      await navigator.clipboard.writeText(text);
+      showFbStatus("✓ Копирано. Постави го във Facebook.", "ok");
+    } catch {
+      el("fbText").select();
+      showFbStatus("Натисни Ctrl+C, за да копираш.", "warn");
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !el("fbModal").hidden) closeFbModal();
+  });
 }
 
 async function approveTicket(id) {
@@ -881,6 +945,7 @@ async function init() {
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !el("eventModal").hidden) closeEventModal();
   });
+  initFbModal();
 
   el("adminSearch").addEventListener("input", (e) => {
     state.search = e.target.value.trim();

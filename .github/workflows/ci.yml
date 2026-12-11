@@ -202,10 +202,28 @@ jobs:
               assert again.json()["created"] == 0
               assert again.json()["skipped"] == 2
 
+              # --- Facebook споделяне ---
+              # страницата на събитието има Open Graph тагове
+              page = client.get(f"/event/{event_id}")
+              assert page.status_code == 200, page.text
+              assert 'property="og:title"' in page.text
+              assert 'property="og:image"' in page.text
+              assert 'property="og:url"' in page.text
+
+              fb = client.get(f"/api/admin/events/{event_id}/facebook-post")
+              assert fb.status_code == 200, fb.text
+              fb_data = fb.json()
+              assert "CI заявка" in fb_data["text"]
+              assert f"/event/{event_id}" in fb_data["text"]
+              assert "#Добрич" in fb_data["text"]
+              assert fb_data["share_url"].startswith("https://www.facebook.com/sharer/")
+              assert fb_data["page"].startswith("https://www.facebook.com/")
+
               # Скрейпът е само за админи (не викаме реалния сайт в CI).
               client.post("/api/auth/logout")
               assert client.post("/api/admin/scrape", json={}).status_code == 401
               assert client.post("/api/admin/parse-batch", json={"text": "x"}).status_code == 401
+              assert client.get(f"/api/admin/events/{event_id}/facebook-post").status_code == 401
 
-              print("OK: auth + тикети + пакетен импорт работят")
+              print("OK: auth + тикети + пакетен импорт + Facebook споделяне работят")
           PY

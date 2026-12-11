@@ -7,9 +7,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=23" />
-  <link rel="stylesheet" href="/static/admin.css?v=23" />
-  <link rel="stylesheet" href="/static/tickets.css?v=23" />
+  <link rel="stylesheet" href="/static/styles.css?v=26" />
+  <link rel="stylesheet" href="/static/admin.css?v=26" />
+  <link rel="stylesheet" href="/static/tickets.css?v=26" />
 </head>
 <body class="admin-body">
   <div class="bg-glow" aria-hidden="true"></div>
@@ -292,6 +292,33 @@
     </div>
   </div>
 
-  <script src="/static/admin.js?v=23"></script>
+  <div class="modal" id="fbModal" hidden>
+    <div class="modal-backdrop" data-fb-close></div>
+    <div class="modal-card admin-modal" role="dialog" aria-modal="true" aria-labelledby="fbModalTitle">
+      <button class="modal-close" data-fb-close aria-label="Затвори">✕</button>
+      <div class="modal-body">
+        <h2 id="fbModalTitle">Публикувай във Facebook</h2>
+        <p class="fb-hint">
+          Текстът е готов. Копирай го, отвори страницата на
+          <strong>Dobrich Pulse</strong> във Facebook и го постави в „Създай публикация“.
+          Линкът вътре кара Facebook да покаже снимката и заглавието автоматично.
+        </p>
+        <label class="field">
+          <span>Текст на публикацията</span>
+          <textarea id="fbText" rows="12" readonly></textarea>
+        </label>
+        <div class="modal-actions fb-actions">
+          <button class="btn btn-primary" id="fbCopyBtn" type="button">Копирай текста</button>
+          <a class="btn btn-ghost" id="fbPageLink" href="https://www.facebook.com/dobrichpulse"
+             target="_blank" rel="noopener">Отвори страницата</a>
+          <a class="btn btn-ghost" id="fbShareLink" href="#" target="_blank" rel="noopener">Сподели линк</a>
+          <button class="btn btn-ghost" data-fb-close type="button">Затвори</button>
+        </div>
+        <p class="fb-status" id="fbStatus" hidden></p>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/admin.js?v=26"></script>
 </body>
 </html>

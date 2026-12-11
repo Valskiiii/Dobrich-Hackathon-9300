@@ -7,6 +7,7 @@ import re
 import secrets
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse
@@ -457,6 +458,76 @@ def admin_delete_ticket(ticket_id: str, _: dict = Depends(auth.require_admin)) -
 
 
 # ---------------------------------------------------------------------- #
+# Споделяне във Facebook
+# ---------------------------------------------------------------------- #
+def _public_base(request: Request) -> str:
+    """Публичният адрес на приложението (за линкове във Facebook)."""
+    env = os.environ.get("PUBLIC_BASE_URL", "").strip().rstrip("/")
+    if env:
+        return env
+    return str(request.base_url).rstrip("/")
+
+
+def _facebook_post_text(event: Event, base_url: str) -> str:
+    """Сглобява готов текст за публикация във Facebook."""
+    lines: list[str] = [f"🎉 {event.title}", ""]
+
+    if event.description:
+        # Първите 2–3 изречения са достатъчни за пост.
+        short = " ".join(event.description.split())
+        if len(short) > 320:
+            short = short[:317].rsplit(" ", 1)[0] + "…"
+        lines += [short, ""]
+
+    when = event.start.strftime("%d.%m.%Y, %H:%M")
+    if event.end:
+        when += f" – {event.end.strftime('%H:%M')}"
+    lines.append(f"🗓 {when}")
+
+    if event.venue:
+        place = event.venue
+        if event.address:
+            place += f", {event.address}"
+        lines.append(f"📍 {place}")
+
+    if event.price:
+        lines.append(f"🎟 {event.price}")
+
+    if event.organizer:
+        lines.append(f"👤 {event.organizer}")
+
+    lines += ["", f"👉 Повече: {base_url}/event/{event.id}", "", "#Добрич #DobrichPulse"]
+
+    return "\n".join(lines)
+
+
+@app.get("/api/admin/events/{event_id}/facebook-post")
+def admin_facebook_post(
+    event_id: str, request: Request, _: dict = Depends(auth.require_admin)
+) -> dict:
+    """Връща готов текст и линк за публикуване във Facebook.
+
+    Приложението НЕ публикува автоматично — Meta блокира автоматични
+    публикации без официален Graph API токен. Вместо това админът
+    натиска един бутон, който отваря Facebook с готовия текст.
+    """
+    event = db.get_event(event_id)
+    if not event:
+        raise HTTPException(status_code=404, detail="Събитието не е намерено")
+
+    base = _public_base(request)
+    text = _facebook_post_text(event, base)
+    page_url = f"{base}/event/{event.id}"
+
+    return {
+        "text": text,
+        "url": page_url,
+        "share_url": f"https://www.facebook.com/sharer/sharer.php?u={quote(page_url)}",
+        "page": "https://www.facebook.com/dobrichpulse",
+    }
+
+
+# ---------------------------------------------------------------------- #
 # Импорт от Facebook пост (админ)
 # ---------------------------------------------------------------------- #
 @app.post("/api/admin/parse-post", response_model=ParsedEventOut)
@@ -734,3 +805,13 @@ def serve_admin() -> FileResponse:
 @app.get("/submit", include_in_schema=False)
 def serve_submit() -> FileResponse:
     return _page("submit.html")
+
+
+@app.get("/event/{event_id}", include_in_schema=False)
+def serve_event(event_id: str) -> FileResponse:
+    """Страница за едно събитие — ползва се при споделяне във Facebook.
+
+    Facebook чете Open Graph таговете от тук, за да покаже заглавие,
+    описание и снимка в поста.
+    """
+    return _page("event.html")

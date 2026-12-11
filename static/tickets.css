@@ -304,6 +304,35 @@
   line-height: 1.5;
 }
 
+/* ---------------- Facebook модал ---------------- */
+.fb-hint {
+  margin: 0 0 1rem;
+  font-size: 0.84rem;
+  line-height: 1.6;
+  color: var(--text-dim);
+}
+
+#fbText {
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 0.8rem;
+  line-height: 1.6;
+  resize: vertical;
+  min-height: 200px;
+}
+
+.fb-actions {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.fb-status {
+  margin: 0.8rem 0 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+.fb-status.is-ok { color: var(--accent); }
+.fb-status.is-warn { color: #f0b429; }
+
 .ticket-admin-desc {
   margin: 0 0 0.8rem;
   font-size: 0.84rem;

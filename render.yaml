@@ -21,3 +21,7 @@ services:
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
+      # Публичен адрес — ползва се за линковете в генерираните Facebook постове.
+      # Ако не е зададен, взима се от заявката (работи, но е по-добре да е явен).
+      - key: PUBLIC_BASE_URL
+        sync: false
