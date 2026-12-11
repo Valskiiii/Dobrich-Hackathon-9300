@@ -490,6 +490,22 @@ body {
 }
 .card:hover::before { opacity: 1; }
 
+/* Снимка на картата — излиза извън padding-а на картата. */
+.card-img {
+  margin: -1.25rem -1.25rem 0;
+  line-height: 0;
+  overflow: hidden;
+  background: #0f1420;
+}
+.card-img img {
+  width: 100%;
+  height: 150px;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.35s ease;
+}
+.card:hover .card-img img { transform: scale(1.05); }
+
 .card-top {
   display: flex;
   align-items: flex-start;
@@ -673,6 +689,20 @@ body {
 .modal-close:hover { color: #fff; background: rgba(255, 255, 255, 0.12); }
 
 .modal-body { padding: 1.8rem; }
+
+/* Снимка в модала — на цяла ширина, извън padding-а. */
+.modal-img {
+  margin: -1.8rem -1.8rem 1.4rem;
+  line-height: 0;
+  background: #0f1420;
+  overflow: hidden;
+}
+.modal-img img {
+  width: 100%;
+  max-height: 300px;
+  object-fit: cover;
+  display: block;
+}
 
 .modal-hero {
   display: flex;

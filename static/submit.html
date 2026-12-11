@@ -7,9 +7,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=19" />
-  <link rel="stylesheet" href="/static/admin.css?v=19" />
-  <link rel="stylesheet" href="/static/tickets.css?v=19" />
+  <link rel="stylesheet" href="/static/styles.css?v=23" />
+  <link rel="stylesheet" href="/static/admin.css?v=23" />
+  <link rel="stylesheet" href="/static/tickets.css?v=23" />
 </head>
 <body class="admin-body">
   <div class="bg-glow" aria-hidden="true"></div>
@@ -106,6 +106,27 @@
               <span>Тагове (разделени със запетая)</span>
               <input id="fTags" placeholder="джаз, концерт, на открито" />
             </label>
+
+            <div class="field span-2">
+              <span>Снимка на събитието</span>
+              <div class="upload-zone" id="uploadZone">
+                <input type="file" id="fImage" accept="image/jpeg,image/png,image/webp,image/gif" hidden />
+                <div class="upload-empty" id="uploadEmpty">
+                  <span class="upload-icon">🖼️</span>
+                  <p class="upload-title">Плъзни снимка тук или натисни, за да избереш</p>
+                  <p class="upload-hint">JPEG, PNG, WebP или GIF · до 5 MB</p>
+                </div>
+                <div class="upload-preview" id="uploadPreview" hidden>
+                  <img id="uploadImg" alt="Преглед на снимката" />
+                  <button class="upload-remove" id="uploadRemove" type="button" aria-label="Премахни снимката">✕</button>
+                </div>
+                <div class="upload-progress" id="uploadProgress" hidden>
+                  <span class="upload-spinner"></span>
+                  <span>Качва…</span>
+                </div>
+              </div>
+              <p class="upload-error" id="uploadError" hidden></p>
+            </div>
           </div>
 
           <div class="modal-actions">
@@ -125,6 +146,6 @@
     </div>
   </main>
 
-  <script src="/static/tickets.js?v=19"></script>
+  <script src="/static/tickets.js?v=23"></script>
 </body>
 </html>

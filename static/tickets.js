@@ -57,6 +57,11 @@ function renderMyTickets(tickets) {
           <span class="ticket-item-title">${escapeHtml(t.title)}</span>
           <span class="status-pill ${t.status}">${STATUS_LABEL[t.status] || t.status}</span>
         </div>
+        ${
+          t.image_url
+            ? `<img class="ticket-item-img" src="${escapeHtml(t.image_url)}" alt="" loading="lazy" />`
+            : ""
+        }
         <div class="ticket-item-meta">
           ${fmtDateTime(t.start)}${t.venue ? " · " + escapeHtml(t.venue) : ""}
         </div>
@@ -77,6 +82,119 @@ async function loadMyTickets() {
   } catch (err) {
     console.error(err);
   }
+}
+
+/* ------------------------------ Снимка ------------------------------ */
+
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+
+// URL на качената снимка (или null).
+let uploadedImageUrl = null;
+
+function showUploadError(message) {
+  const box = el("uploadError");
+  box.textContent = message;
+  box.hidden = !message;
+}
+
+function setUploadBusy(busy) {
+  el("uploadProgress").hidden = !busy;
+  el("uploadZone").classList.toggle("is-busy", busy);
+}
+
+function resetUpload() {
+  uploadedImageUrl = null;
+  el("fImage").value = "";
+  el("uploadPreview").hidden = true;
+  el("uploadEmpty").hidden = false;
+  el("uploadImg").removeAttribute("src");
+  showUploadError("");
+  setUploadBusy(false);
+}
+
+function showPreview(url) {
+  el("uploadImg").src = url;
+  el("uploadPreview").hidden = false;
+  el("uploadEmpty").hidden = true;
+}
+
+async function uploadFile(file) {
+  showUploadError("");
+
+  if (!file) return;
+  if (!ALLOWED_TYPES.includes(file.type)) {
+    showUploadError("Позволени формати: JPEG, PNG, WebP или GIF.");
+    return;
+  }
+  if (file.size > MAX_IMAGE_BYTES) {
+    showUploadError("Снимката е твърде голяма (макс. 5 MB).");
+    return;
+  }
+
+  // Показваме локален преглед веднага, преди качването.
+  const localUrl = URL.createObjectURL(file);
+  showPreview(localUrl);
+  setUploadBusy(true);
+
+  try {
+    const form = new FormData();
+    form.append("file", file);
+
+    const res = await fetch("/api/uploads/image", { method: "POST", body: form });
+    if (res.status === 401) {
+      location.href = "/login?next=/submit";
+      throw new Error("unauthorized");
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || "Качването се провали.");
+
+    uploadedImageUrl = data.url;
+    showPreview(data.url);
+  } catch (err) {
+    resetUpload();
+    showUploadError(err.message);
+  } finally {
+    URL.revokeObjectURL(localUrl);
+    setUploadBusy(false);
+  }
+}
+
+function initUpload() {
+  const zone = el("uploadZone");
+  const input = el("fImage");
+
+  zone.addEventListener("click", (e) => {
+    if (e.target.closest(".upload-remove")) return;
+    input.click();
+  });
+
+  input.addEventListener("change", () => {
+    if (input.files && input.files[0]) uploadFile(input.files[0]);
+  });
+
+  el("uploadRemove").addEventListener("click", (e) => {
+    e.stopPropagation();
+    resetUpload();
+  });
+
+  // Плъзгане и пускане
+  ["dragenter", "dragover"].forEach((evt) =>
+    zone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      zone.classList.add("is-drag");
+    })
+  );
+  ["dragleave", "drop"].forEach((evt) =>
+    zone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      zone.classList.remove("is-drag");
+    })
+  );
+  zone.addEventListener("drop", (e) => {
+    const file = e.dataTransfer?.files?.[0];
+    if (file) uploadFile(file);
+  });
 }
 
 /* ------------------------------ Форма ------------------------------ */
@@ -116,7 +234,7 @@ async function submitTicket(event) {
     price: el("fPrice").value.trim() || null,
     organizer: el("fOrganizer").value.trim(),
     source_url: el("fSourceUrl").value.trim(),
-    image_url: null,
+    image_url: uploadedImageUrl,
     tags: el("fTags")
       .value.split(",")
       .map((t) => t.trim())
@@ -130,6 +248,7 @@ async function submitTicket(event) {
   try {
     await api("/api/tickets", { method: "POST", body: JSON.stringify(payload) });
     el("ticketForm").reset();
+    resetUpload();
     showAlert("Заявката е изпратена! Администратор ще я прегледа.", true);
     await loadMyTickets();
   } catch (err) {
@@ -144,6 +263,7 @@ async function submitTicket(event) {
 
 async function init() {
   el("ticketForm").addEventListener("submit", submitTicket);
+  initUpload();
 
   el("logoutBtn").addEventListener("click", async () => {
     await fetch("/api/auth/logout", { method: "POST" });

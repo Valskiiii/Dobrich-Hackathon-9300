@@ -228,6 +228,11 @@ function eventCard(ev) {
   card.setAttribute("aria-label", ev.title);
 
   card.innerHTML = `
+    ${
+      ev.image_url
+        ? `<div class="card-img"><img src="${escapeHtml(ev.image_url)}" alt="" loading="lazy" /></div>`
+        : ""
+    }
     <div class="card-top">
       <div class="date-badge">
         <span class="d">${start.getDate()}</span>
@@ -330,6 +335,11 @@ function openModal(ev) {
   const link = mapLink(ev);
 
   el("modalBody").innerHTML = `
+    ${
+      ev.image_url
+        ? `<div class="modal-img"><img src="${escapeHtml(ev.image_url)}" alt="" /></div>`
+        : ""
+    }
     <div class="modal-hero">
       <div class="date-badge">
         <span class="d">${start.getDate()}</span>

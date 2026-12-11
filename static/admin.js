@@ -139,6 +139,14 @@ function renderTickets() {
 
         ${t.description ? `<p class="ticket-admin-desc">${escapeHtml(t.description)}</p>` : ""}
 
+        ${
+          t.image_url
+            ? `<a class="ticket-admin-img" href="${escapeHtml(t.image_url)}" target="_blank" rel="noopener">
+                 <img src="${escapeHtml(t.image_url)}" alt="Снимка към заявката" loading="lazy" />
+               </a>`
+            : ""
+        }
+
         <div class="ticket-facts">
           <div class="ticket-fact"><div class="k">Категория</div><div class="v">${escapeHtml(t.category)}</div></div>
           <div class="ticket-fact"><div class="k">Начало</div><div class="v">${fmtDateTime(t.start)}</div></div>

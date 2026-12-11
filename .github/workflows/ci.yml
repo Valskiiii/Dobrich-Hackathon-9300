@@ -108,6 +108,49 @@ jobs:
               assert client.get(f"/api/events/{event_id}").json()["title"] == "CI заявка"
               assert client.get("/api/admin/tickets/stats").json()["approved"] == 1
 
+              # --- качване на снимка ---
+              import struct, zlib
+
+              def make_png(w=8, h=8, color=(124, 92, 255)):
+                  raw = b""
+                  for _ in range(h):
+                      raw += b"\x00" + bytes(color) * w
+
+                  def chunk(tag, data):
+                      c = struct.pack(">I", len(data)) + tag + data
+                      return c + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+                  ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
+                  return (
+                      b"\x89PNG\r\n\x1a\n"
+                      + chunk(b"IHDR", ihdr)
+                      + chunk(b"IDAT", zlib.compress(raw))
+                      + chunk(b"IEND", b"")
+                  )
+
+              png = make_png()
+              up = client.post(
+                  "/api/uploads/image",
+                  files={"file": ("ci.png", png, "image/png")},
+              )
+              assert up.status_code == 200, up.text
+              img_url = up.json()["url"]
+              assert img_url.startswith("/uploads/")
+              assert client.get(img_url).content == png
+
+              # невалиден тип се отхвърля
+              bad = client.post(
+                  "/api/uploads/image",
+                  files={"file": ("a.txt", b"hello", "text/plain")},
+              )
+              assert bad.status_code == 415
+
+              # заявка със снимка
+              ticket_payload["image_url"] = img_url
+              with_img = client.post("/api/tickets", json=ticket_payload)
+              assert with_img.status_code == 201, with_img.text
+              assert with_img.json()["image_url"] == img_url
+
               # --- пакетен импорт ---
               batch_text = (
                   "Добрич Джаз Фест 2026\n"

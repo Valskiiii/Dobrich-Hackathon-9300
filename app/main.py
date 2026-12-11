@@ -8,7 +8,7 @@ import secrets
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -269,6 +269,69 @@ def create_ticket(payload: TicketInput, user: dict = Depends(auth.require_user))
     """Потребител подава заявка за добавяне на събитие."""
     ticket = db.create_ticket(user["id"], payload.model_dump())
     return _ticket_out(ticket)
+
+
+# ---------------------------------------------------------------------- #
+# Качване на снимки
+# ---------------------------------------------------------------------- #
+UPLOAD_DIR = BASE_DIR.parent / "data" / "uploads"
+MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB
+ALLOWED_IMAGE_TYPES = {
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+    "image/gif": ".gif",
+}
+
+
+@app.post("/api/uploads/image")
+async def upload_image(
+    file: UploadFile = File(...), user: dict = Depends(auth.require_user)
+) -> dict:
+    """Качва една снимка и връща URL, който може да се ползва в заявка.
+
+    Ограничения: до 5 MB, само JPEG/PNG/WebP/GIF. Файловете се пазят в
+    `data/uploads/` с случайно име, за да не се застъпват.
+    """
+    content_type = (file.content_type or "").lower()
+    if content_type not in ALLOWED_IMAGE_TYPES:
+        raise HTTPException(
+            status_code=415,
+            detail="Позволени формати: JPEG, PNG, WebP, GIF.",
+        )
+
+    data = await file.read()
+    if not data:
+        raise HTTPException(status_code=400, detail="Файлът е празен.")
+    if len(data) > MAX_IMAGE_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Файлът е твърде голям (макс. {MAX_IMAGE_BYTES // (1024 * 1024)} MB).",
+        )
+
+    # Проверяваме реалния тип по magic bytes, не само по разширение.
+    if not _looks_like_image(data):
+        raise HTTPException(status_code=415, detail="Файлът не е валидно изображение.")
+
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    ext = ALLOWED_IMAGE_TYPES[content_type]
+    name = f"{secrets.token_hex(12)}{ext}"
+    (UPLOAD_DIR / name).write_bytes(data)
+
+    return {"url": f"/uploads/{name}", "size": len(data), "name": name}
+
+
+def _looks_like_image(data: bytes) -> bool:
+    """Проверява magic bytes за JPEG, PNG, GIF и WebP."""
+    if data.startswith(b"\xff\xd8\xff"):  # JPEG
+        return True
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):  # PNG
+        return True
+    if data.startswith((b"GIF87a", b"GIF89a")):  # GIF
+        return True
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":  # WebP
+        return True
+    return False
 
 
 @app.get("/api/tickets/mine", response_model=list[TicketOut])
@@ -640,6 +703,10 @@ def admin_revoke(user_id: str, user: dict = Depends(auth.require_admin)) -> dict
 # ---------------------------------------------------------------------- #
 if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+# Качените снимки се сервират от /uploads/<име>.
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 
 
 def _page(filename: str) -> FileResponse:
