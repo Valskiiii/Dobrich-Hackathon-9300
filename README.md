@@ -37,7 +37,7 @@
 | `app/models.py` | Pydantic модели (`Event`, отговори, статистики). |
 | `app/index.py` | Индекс в паметта: търсене, филтри, сортиране, агрегати. |
 | `app/db.py` | SQLite: потребители, сесии, събития, тикети. |
-| `app/auth.py` | Пароли (scrypt), сесийни бисквитки, Google OAuth. |
+| `app/auth.py` | Пароли (scrypt) и сесийни бисквитки. |
 | `app/admin_cli.py` | CLI за даване/отнемане на админ права. |
 | `app/placeholder_data.py` | Примерните 15 събития (датите се смятат спрямо днес). |
 | `app/facebook_source.py` | Stub за бъдещото извличане от Facebook. |
@@ -81,32 +81,6 @@
 
 След това влез на <http://127.0.0.1:8000/login> и отвори `/admin`.
 
-### Вход с Google (по избор)
-
-1. Копирай `.env.example` като `.env` (файлът се зарежда автоматично при старт).
-2. В <https://console.cloud.google.com/apis/credentials> създай **OAuth client ID**
-   (Web application) и добави **Authorized redirect URIs**:
-   - локално: `http://127.0.0.1:8000/auth/google/callback`
-   - на хостинг: `https://ТВОЯ-ДОМЕЙН/auth/google/callback`
-3. Попълни в `.env`:
-   ```
-   GOOGLE_CLIENT_ID=....apps.googleusercontent.com
-   GOOGLE_CLIENT_SECRET=GOCSPX-...
-   ```
-4. Рестартирай сървъра.
-
-Redirect URI-ът се взима **автоматично** от заявката, така че не е нужно да
-задаваш `GOOGLE_REDIRECT_URI` — освен ако си зад прокси и имаш проблеми.
-
-Без тези стойности бутонът „Продължи с Google“ остава видим, но показва
-съобщение, че входът още не е конфигуриран.
-
-> Google акаунтите се създават автоматично при първи вход и **също не са
-> администратори** — права се дават през `/admin` или през CLI-я.
-
-> **На Render:** добави `GOOGLE_CLIENT_ID` и `GOOGLE_CLIENT_SECRET` в
-> Dashboard → Environment. Не е нужно да пипаш `GOOGLE_REDIRECT_URI`.
-
 ## API
 
 | Метод | Път | Описание |
@@ -120,8 +94,6 @@ Redirect URI-ът се взима **автоматично** от заявкат
 | `POST` | `/api/auth/register` | Регистрация с имейл + парола. |
 | `POST` | `/api/auth/login` | Вход с имейл/потребителско име + парола. |
 | `POST` | `/api/auth/logout` | Изход. |
-| `GET` | `/auth/google` | Стартира Google OAuth. |
-| `GET` | `/auth/google/callback` | Връщане от Google. |
 | `POST` | `/api/tickets` | **Потребител:** подава заявка за събитие. |
 | `GET` | `/api/tickets/mine` | **Потребител:** собствени заявки. |
 | `GET` | `/api/tickets/{id}` | Детайли (собственик или админ). |

@@ -7,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import auth, db
@@ -187,13 +187,7 @@ def auth_me(request: Request) -> AuthResponse:
     user = auth.current_user(request)
     if not user:
         raise HTTPException(status_code=401, detail="Няма активна сесия")
-    return AuthResponse(user=_user_out(user), google_enabled=auth.google_enabled())
-
-
-@app.get("/api/auth/google-status")
-def google_status() -> dict:
-    """Казва на frontend-а дали Google входът е конфигуриран."""
-    return {"enabled": auth.google_enabled()}
+    return AuthResponse(user=_user_out(user))
 
 
 @app.post("/api/auth/register", response_model=AuthResponse)
@@ -207,7 +201,7 @@ def auth_register(payload: RegisterRequest, response: Response) -> AuthResponse:
     user = db.create_user(email, password_hash=auth.hash_password(password))
     token = auth.start_session(user["id"])
     auth.set_session_cookie(response, token)
-    return AuthResponse(user=_user_out(user), google_enabled=auth.google_enabled())
+    return AuthResponse(user=_user_out(user))
 
 
 @app.post("/api/auth/login", response_model=AuthResponse)
@@ -221,14 +215,14 @@ def auth_login(payload: LoginRequest, response: Response) -> AuthResponse:
     if not stored:
         raise HTTPException(
             status_code=400,
-            detail="Този акаунт използва вход с Google. Използвай бутона „Продължи с Google“.",
+            detail="Този акаунт няма парола. Регистрирай се отново.",
         )
     if not auth.verify_password(payload.password, stored):
         raise HTTPException(status_code=401, detail="Грешно потребителско име или парола")
 
     token = auth.start_session(user["id"])
     auth.set_session_cookie(response, token)
-    return AuthResponse(user=_user_out(user), google_enabled=auth.google_enabled())
+    return AuthResponse(user=_user_out(user))
 
 
 @app.post("/api/auth/logout")
@@ -238,50 +232,6 @@ def auth_logout(request: Request, response: Response) -> dict:
         db.delete_session(token)
     auth.clear_session_cookie(response)
     return {"status": "logged_out"}
-
-
-# --- Google OAuth ------------------------------------------------------ #
-@app.get("/auth/google")
-def google_login(request: Request) -> RedirectResponse:
-    if not auth.google_enabled():
-        raise HTTPException(
-            status_code=503,
-            detail="Входът с Google не е конфигуриран (липсват GOOGLE_CLIENT_ID/SECRET).",
-        )
-    state = secrets.token_urlsafe(16)
-    redirect_uri = auth.redirect_uri_for(request)
-    response = RedirectResponse(auth.google_authorize_url(state, redirect_uri))
-    response.set_cookie(
-        "oauth_state", state, max_age=600, httponly=True, samesite="lax", path="/"
-    )
-    return response
-
-
-@app.get("/auth/google/callback")
-def google_callback(
-    request: Request,
-    code: str | None = None,
-    state: str | None = None,
-    error: str | None = None,
-) -> RedirectResponse:
-    if error or not code:
-        return RedirectResponse("/login?error=google")
-    expected = request.cookies.get("oauth_state")
-    if not expected or not state or not secrets.compare_digest(expected, state):
-        return RedirectResponse("/login?error=state")
-
-    try:
-        profile = auth.google_exchange_code(code, auth.redirect_uri_for(request))
-    except HTTPException:
-        return RedirectResponse("/login?error=google")
-
-    user = db.upsert_oauth_user(profile["email"], provider="google")
-    token = auth.start_session(user["id"])
-
-    response = RedirectResponse("/")
-    auth.set_session_cookie(response, token)
-    response.delete_cookie("oauth_state", path="/")
-    return response
 
 
 # ---------------------------------------------------------------------- #

@@ -120,13 +120,6 @@ async function init() {
 
   const params = new URLSearchParams(location.search);
   if (params.get("mode") === "register") setMode("register");
-  if (params.get("error")) {
-    showAlert(
-      params.get("error") === "state"
-        ? "Сесията за вход с Google изтече. Опитай отново."
-        : "Входът с Google се провали. Опитай отново."
-    );
-  }
 
   // Ако вече има сесия — направо към сайта.
   try {
@@ -135,33 +128,8 @@ async function init() {
       location.href = nextUrl();
       return;
     }
-    const data = await res.json().catch(() => ({}));
-    if (data && data.google_enabled === false) {
-      el("googleNote").hidden = false;
-    }
   } catch {
     /* офлайн — оставяме формата */
-  }
-
-  // Проверка дали Google е включен.
-  try {
-    const res = await fetch("/api/auth/google-status");
-    if (res.ok) {
-      const data = await res.json();
-      if (!data.enabled) {
-        el("googleNote").hidden = false;
-        const btn = el("googleBtn");
-        btn.classList.add("disabled");
-        btn.setAttribute("aria-disabled", "true");
-        btn.removeAttribute("href");
-        btn.addEventListener("click", (e) => {
-          e.preventDefault();
-          showAlert("Входът с Google още не е конфигуриран. Използвай имейл и парола.");
-        });
-      }
-    }
-  } catch {
-    /* ignore */
   }
 }
 

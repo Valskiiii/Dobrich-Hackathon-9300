@@ -75,7 +75,6 @@ class UserOut(BaseModel):
 
 class AuthResponse(BaseModel):
     user: UserOut
-    google_enabled: bool = False
 
 
 class EventInput(BaseModel):
