@@ -755,5 +755,11 @@ jobs:
               # Страницата /cinema се сервира.
               assert client.get("/cinema").status_code == 200
 
+              # Страницата за вход съдържа бутона за бърз админ вход.
+              login_page = client.get("/login")
+              assert login_page.status_code == 200
+              assert 'id="adminQuickBtn"' in login_page.text
+              assert "Влез като администратор" in login_page.text
+
               print("OK: auth + тикети + пакетен импорт + Facebook работят")
           PY

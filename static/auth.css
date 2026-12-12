@@ -136,6 +136,79 @@
 }
 .auth-submit:disabled { opacity: 0.6; cursor: progress; }
 
+/* ---------------- Бърз вход като администратор ---------------- */
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 1.1rem 0 0.9rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.auth-admin-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  padding: 0.65rem 0.8rem;
+  text-align: left;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(124, 92, 255, 0.35);
+  background: linear-gradient(
+    135deg,
+    rgba(124, 92, 255, 0.14),
+    rgba(34, 211, 238, 0.07)
+  );
+  color: var(--text-dim);
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.auth-admin-btn:hover {
+  border-color: rgba(124, 92, 255, 0.65);
+  background: linear-gradient(
+    135deg,
+    rgba(124, 92, 255, 0.24),
+    rgba(34, 211, 238, 0.12)
+  );
+  color: var(--text);
+}
+
+.auth-admin-btn:disabled { opacity: 0.6; cursor: progress; }
+
+.auth-admin-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  font-size: 1rem;
+  background: rgba(124, 92, 255, 0.2);
+  border: 1px solid rgba(124, 92, 255, 0.32);
+  flex: none;
+}
+
+.auth-admin-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+  min-width: 0;
+}
+.auth-admin-text strong { font-size: 0.85rem; font-weight: 700; }
+.auth-admin-text small { font-size: 0.7rem; color: var(--text-faint); }
+
 .auth-foot {
   margin: 1.3rem 0 0;
   text-align: center;

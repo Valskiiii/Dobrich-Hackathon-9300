@@ -117,6 +117,7 @@ async function init() {
   el("tabLogin").addEventListener("click", () => setMode("login"));
   el("tabRegister").addEventListener("click", () => setMode("register"));
   el("authForm").addEventListener("submit", submit);
+  el("adminQuickBtn").addEventListener("click", adminQuickLogin);
 
   const params = new URLSearchParams(location.search);
   if (params.get("mode") === "register") setMode("register");
@@ -130,6 +131,40 @@ async function init() {
     }
   } catch {
     /* офлайн — оставяме формата */
+  }
+}
+
+/** Влиза директно с демо админ акаунта и отваря админ таблото. */
+async function adminQuickLogin() {
+  const btn = el("adminQuickBtn");
+  btn.disabled = true;
+  hideAlert();
+
+  try {
+    const res = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "admin", password: "admin@123" }),
+    });
+    const data = await res.json().catch(() => ({}));
+
+    if (!res.ok) {
+      showAlert(data.detail || "Демо админът не е достъпен.");
+      return;
+    }
+
+    showAlert("Влязъл си като администратор. Пренасочване…", true);
+
+    // Ако има ?next=, отиваме там; иначе — в админ таблото.
+    const params = new URLSearchParams(location.search);
+    const next = params.get("next");
+    const target =
+      next && next.startsWith("/") && !next.startsWith("//") ? next : "/admin";
+    location.href = target;
+  } catch {
+    showAlert("Няма връзка със сървъра.");
+  } finally {
+    btn.disabled = false;
   }
 }
 

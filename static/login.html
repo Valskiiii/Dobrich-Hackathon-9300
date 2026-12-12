@@ -7,8 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=19" />
-  <link rel="stylesheet" href="/static/auth.css?v=19" />
+  <link rel="stylesheet" href="/static/styles.css?v=43" />
+  <link rel="stylesheet" href="/static/auth.css?v=20" />
 </head>
 <body class="auth-body">
   <div class="bg-glow" aria-hidden="true"></div>
@@ -55,6 +55,16 @@
         <button class="btn btn-primary auth-submit" id="submitBtn" type="submit">Влез</button>
       </form>
 
+      <div class="auth-divider"><span>или</span></div>
+
+      <button class="btn auth-admin-btn" id="adminQuickBtn" type="button">
+        <span class="auth-admin-icon">⚙️</span>
+        <span class="auth-admin-text">
+          <strong>Влез като администратор</strong>
+          <small>демо акаунт · admin / admin@123</small>
+        </span>
+      </button>
+
       <p class="auth-foot">
         <a href="/">← Обратно към събитията</a>
       </p>
@@ -64,12 +74,8 @@
       Регистрацията е само с имейл и парола. Акаунтът <strong>не</strong> дава право
       да публикува събития — това е запазено за администратори.
     </p>
-
-    <p class="auth-demo">
-      Демо админ: <code>admin</code> / <code>admin@123</code>
-    </p>
   </main>
 
-  <script src="/static/auth.js?v=19"></script>
+  <script src="/static/auth.js?v=20"></script>
 </body>
 </html>
