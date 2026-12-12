@@ -14,6 +14,7 @@ const state = {
   parsed: null,
   batch: null,
   search: "",
+  fb: null,
 };
 
 const MONTHS = ["яну", "фев", "мар", "апр", "май", "юни", "юли", "авг", "сеп", "окт", "ное", "дек"];
@@ -79,6 +80,101 @@ async function loadEvents() {
 async function loadUsers() {
   state.users = await api("/api/admin/users");
   renderUsers();
+}
+
+/* --------------------- Facebook настройки --------------------- */
+
+async function loadFbSettings() {
+  try {
+    const s = await api("/api/admin/facebook/settings");
+    state.fb = s;
+
+    el("fbPageId").value = s.page_id || "";
+    el("fbToken").value = "";
+    el("fbToken").placeholder = s.has_token
+      ? `Зададен (${s.token_hint}) — остави празно, за да го запазиш`
+      : "EAAG…";
+    el("fbAuto").checked = !!s.auto_publish;
+
+    const badge = el("fbState");
+    if (s.verified && s.has_token) {
+      badge.textContent = `✓ ${s.page_name || "свързана"}`;
+      badge.className = "fb-state is-ok";
+    } else if (s.has_token) {
+      badge.textContent = "токен зададен, непроверен";
+      badge.className = "fb-state is-warn";
+    } else {
+      badge.textContent = "няма връзка";
+      badge.className = "fb-state";
+    }
+
+    if (s.last_error) {
+      showFbSettingsStatus("⚠ " + s.last_error, "warn");
+    } else {
+      el("fbSettingsStatus").hidden = true;
+    }
+  } catch (err) {
+    showFbSettingsStatus(err.message, "warn");
+  }
+}
+
+function showFbSettingsStatus(msg, kind) {
+  const s = el("fbSettingsStatus");
+  s.textContent = msg;
+  s.className = "fb-status " + (kind === "ok" ? "is-ok" : "is-warn");
+  s.hidden = false;
+}
+
+async function saveFbSettings(e) {
+  e.preventDefault();
+  const btn = el("fbSaveBtn");
+  btn.disabled = true;
+  try {
+    await api("/api/admin/facebook/settings", {
+      method: "PUT",
+      body: JSON.stringify({
+        page_id: el("fbPageId").value.trim(),
+        access_token: el("fbToken").value.trim(),
+        auto_publish: el("fbAuto").checked,
+      }),
+    });
+    await loadFbSettings();
+    showFbSettingsStatus("✓ Запазено.", "ok");
+  } catch (err) {
+    showFbSettingsStatus(err.message, "warn");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function testFbConnection() {
+  const btn = el("fbTestBtn");
+  btn.disabled = true;
+  showFbSettingsStatus("Проверявам…", "ok");
+  try {
+    const r = await api("/api/admin/facebook/test", { method: "POST" });
+    if (r.ok) {
+      showFbSettingsStatus(`✓ Свързано с „${r.page_name}“.`, "ok");
+      await loadFbSettings();
+    } else {
+      showFbSettingsStatus("⚠ " + r.error, "warn");
+    }
+  } catch (err) {
+    showFbSettingsStatus(err.message, "warn");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function clearFbSettings() {
+  if (!confirm("Да изтрия ли токена и да изключа автоматичното публикуване?")) return;
+  try {
+    await api("/api/admin/facebook/settings", { method: "DELETE" });
+    showFbSettingsStatus("Токенът е изтрит.", "ok");
+    await loadFbSettings();
+  } catch (err) {
+    showFbSettingsStatus(err.message, "warn");
+  }
 }
 
 /* ------------------------------ Тикети ------------------------------ */
@@ -207,6 +303,37 @@ async function facebookPost(eventId) {
   try {
     const data = await api(`/api/admin/events/${eventId}/facebook-post`);
 
+    // Ако страницата е свързана през Graph API — публикуваме директно.
+    if (data.auto) {
+      const btn = document.querySelector(`[data-fb-post="${eventId}"]`);
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Публикувам…";
+      }
+      try {
+        const r = await api(`/api/admin/events/${eventId}/facebook-publish`, {
+          method: "POST",
+        });
+        if (r.ok) {
+          alert("✓ Събитието е публикувано на страницата във Facebook.");
+          if (btn) {
+            btn.textContent = "Публикувано ✓";
+            btn.disabled = true;
+          }
+          return;
+        }
+        alert("Facebook върна грешка:\n\n" + r.error);
+      } catch (err) {
+        alert(err.message);
+      }
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = "Публикувай във Facebook";
+      }
+      return;
+    }
+
+    // Иначе — ръчен режим с готов текст.
     el("fbText").value = data.text;
     el("fbPageLink").href = data.page;
     el("fbShareLink").href = data.share_url;
@@ -214,7 +341,6 @@ async function facebookPost(eventId) {
     el("fbModal").hidden = false;
     document.body.style.overflow = "hidden";
 
-    // Опитваме да копираме веднага — така потребителят само поставя.
     try {
       await navigator.clipboard.writeText(data.text);
       showFbStatus("✓ Текстът е копиран в клипборда.", "ok");
@@ -900,8 +1026,10 @@ function initTabs() {
       el("panelImport").hidden = name !== "import";
       el("panelTickets").hidden = name !== "tickets";
       el("panelUsers").hidden = name !== "users";
+      el("panelSettings").hidden = name !== "settings";
       el("newEventBtn").hidden = name !== "events";
       if (name === "tickets") loadTickets();
+      if (name === "settings") loadFbSettings();
     });
   });
 
@@ -946,6 +1074,10 @@ async function init() {
     if (e.key === "Escape" && !el("eventModal").hidden) closeEventModal();
   });
   initFbModal();
+
+  el("fbForm").addEventListener("submit", saveFbSettings);
+  el("fbTestBtn").addEventListener("click", testFbConnection);
+  el("fbClearBtn").addEventListener("click", clearFbSettings);
 
   el("adminSearch").addEventListener("input", (e) => {
     state.search = e.target.value.trim();

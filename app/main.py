@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import auth, db
 from .dobrich_source import DobrichSourceError, fetch_events
+from .facebook_api import FacebookError, publish_post, verify_token
 from .index import EventIndex
 from .models import (
     AuthResponse,
@@ -22,6 +23,10 @@ from .models import (
     Event,
     EventInput,
     EventListResponse,
+    FacebookPublishResult,
+    FacebookSettingsIn,
+    FacebookSettingsOut,
+    FacebookTestResult,
     LoginRequest,
     ParsedBatchItem,
     ParsedEventOut,
@@ -389,10 +394,15 @@ def admin_update_ticket(
 @app.post("/api/admin/tickets/{ticket_id}/approve", response_model=TicketOut)
 def admin_approve_ticket(
     ticket_id: str,
+    request: Request,
     payload: TicketReviewRequest | None = None,
     user: dict = Depends(auth.require_admin),
 ) -> TicketOut:
-    """Одобрява заявката и създава публично събитие от нея."""
+    """Одобрява заявката и създава публично събитие от нея.
+
+    Ако автоматичното публикуване във Facebook е включено, събитието се
+    публикува на страницата веднага след одобрението.
+    """
     ticket = db.get_ticket(ticket_id)
     if not ticket:
         raise HTTPException(status_code=404, detail="Заявката не е намерена")
@@ -418,6 +428,13 @@ def admin_approve_ticket(
     )
     db.save_event(event, created_by=ticket["user_id"])
     _load_index()
+
+    # Автоматично публикуване — не блокира одобрението при грешка.
+    if _fb_auto_enabled():
+        try:
+            _fb_publish_event(event, _public_base(request))
+        except Exception:  # noqa: BLE001 — публикацията не бива да чупи одобрението
+            pass
 
     updated = db.review_ticket(
         ticket_id,
@@ -507,9 +524,8 @@ def admin_facebook_post(
 ) -> dict:
     """Връща готов текст и линк за публикуване във Facebook.
 
-    Приложението НЕ публикува автоматично — Meta блокира автоматични
-    публикации без официален Graph API токен. Вместо това админът
-    натиска един бутон, който отваря Facebook с готовия текст.
+    Ако е зададен Page Access Token, публикува автоматично. Иначе връща
+    готовия текст, който админът поставя ръчно.
     """
     event = db.get_event(event_id)
     if not event:
@@ -523,8 +539,170 @@ def admin_facebook_post(
         "text": text,
         "url": page_url,
         "share_url": f"https://www.facebook.com/sharer/sharer.php?u={quote(page_url)}",
-        "page": "https://www.facebook.com/dobrichpulse",
+        "page": _fb_page_url(),
+        "auto": _fb_auto_enabled(),
     }
+
+
+# ---------------------------------------------------------------------- #
+# Facebook настройки и автоматично публикуване
+# ---------------------------------------------------------------------- #
+FB_KEY_PAGE_ID = "fb_page_id"
+FB_KEY_TOKEN = "fb_access_token"
+FB_KEY_AUTO = "fb_auto_publish"
+FB_KEY_PAGE_NAME = "fb_page_name"
+FB_KEY_PAGE_LINK = "fb_page_link"
+FB_KEY_LAST_ERROR = "fb_last_error"
+
+
+def _fb_page_url() -> str:
+    """Линк към Facebook страницата (от настройки или подразбиране)."""
+    link = db.get_setting(FB_KEY_PAGE_LINK)
+    if link:
+        return link
+    page_id = db.get_setting(FB_KEY_PAGE_ID)
+    if page_id:
+        return f"https://www.facebook.com/{page_id}"
+    return "https://www.facebook.com/dobrichpulse"
+
+
+def _fb_auto_enabled() -> bool:
+    """Автоматичното публикуване работи само с валиден токен."""
+    return (
+        db.get_setting(FB_KEY_AUTO) == "1"
+        and bool(db.get_setting(FB_KEY_PAGE_ID))
+        and bool(db.get_setting(FB_KEY_TOKEN))
+    )
+
+
+def _fb_settings_out() -> FacebookSettingsOut:
+    token = db.get_setting(FB_KEY_TOKEN)
+    return FacebookSettingsOut(
+        page_id=db.get_setting(FB_KEY_PAGE_ID),
+        has_token=bool(token),
+        token_hint=(token[:6] + "…" + token[-4:]) if len(token) > 12 else "",
+        auto_publish=db.get_setting(FB_KEY_AUTO) == "1",
+        page_name=db.get_setting(FB_KEY_PAGE_NAME),
+        page_link=_fb_page_url(),
+        verified=bool(db.get_setting(FB_KEY_PAGE_NAME)),
+        last_error=db.get_setting(FB_KEY_LAST_ERROR),
+    )
+
+
+def _fb_publish_event(event: Event, base_url: str) -> FacebookPublishResult:
+    """Публикува събитие на страницата през Graph API.
+
+    Записва резултата в `fb_posts`, за да не се публикува два пъти.
+    """
+    page_id = db.get_setting(FB_KEY_PAGE_ID)
+    token = db.get_setting(FB_KEY_TOKEN)
+    if not page_id or not token:
+        return FacebookPublishResult(ok=False, error="Липсва Page ID или токен.")
+
+    existing = db.get_fb_post(event.id)
+    if existing and existing["status"] == "published" and existing["post_id"]:
+        return FacebookPublishResult(
+            ok=True,
+            post_id=existing["post_id"],
+            post_url=f"https://www.facebook.com/{existing['post_id']}",
+        )
+
+    message = _facebook_post_text(event, base_url)
+    page_url = f"{base_url}/event/{event.id}"
+
+    # Facebook изисква абсолютен URL за снимка.
+    image = event.image_url
+    if image and not image.startswith("http"):
+        image = f"{base_url}{image}"
+
+    try:
+        result = publish_post(page_id, token, message, link=page_url, image_url=image)
+    except FacebookError as exc:
+        db.save_fb_post(event.id, status="failed", message=message, error=str(exc))
+        db.set_setting(FB_KEY_LAST_ERROR, str(exc))
+        return FacebookPublishResult(ok=False, error=str(exc))
+
+    db.save_fb_post(event.id, status="published", post_id=result["id"], message=message)
+    db.delete_setting(FB_KEY_LAST_ERROR)
+    return FacebookPublishResult(
+        ok=True,
+        post_id=result["id"],
+        post_url=f"https://www.facebook.com/{result['id']}",
+    )
+
+
+@app.get("/api/admin/facebook/settings", response_model=FacebookSettingsOut)
+def admin_fb_get_settings(_: dict = Depends(auth.require_admin)) -> FacebookSettingsOut:
+    """Текущи настройки (токенът не се връща)."""
+    return _fb_settings_out()
+
+
+@app.put("/api/admin/facebook/settings", response_model=FacebookSettingsOut)
+def admin_fb_save_settings(
+    payload: FacebookSettingsIn, _: dict = Depends(auth.require_admin)
+) -> FacebookSettingsOut:
+    """Записва Page ID, токен и флага за автоматично публикуване."""
+    db.set_setting(FB_KEY_PAGE_ID, payload.page_id.strip())
+    db.set_setting(FB_KEY_AUTO, "1" if payload.auto_publish else "0")
+
+    # Празен токен означава „не променяй“ — така не се губи при редакция.
+    if payload.access_token.strip():
+        db.set_setting(FB_KEY_TOKEN, payload.access_token.strip())
+
+    return _fb_settings_out()
+
+
+@app.delete("/api/admin/facebook/settings")
+def admin_fb_clear_settings(_: dict = Depends(auth.require_admin)) -> dict:
+    """Изтрива токена и изключва автоматичното публикуване."""
+    for key in (
+        FB_KEY_PAGE_ID,
+        FB_KEY_TOKEN,
+        FB_KEY_AUTO,
+        FB_KEY_PAGE_NAME,
+        FB_KEY_PAGE_LINK,
+        FB_KEY_LAST_ERROR,
+    ):
+        db.delete_setting(key)
+    return {"status": "cleared"}
+
+
+@app.post("/api/admin/facebook/test", response_model=FacebookTestResult)
+def admin_fb_test(_: dict = Depends(auth.require_admin)) -> FacebookTestResult:
+    """Проверява дали токенът важи и има достъп до страницата."""
+    page_id = db.get_setting(FB_KEY_PAGE_ID)
+    token = db.get_setting(FB_KEY_TOKEN)
+
+    try:
+        info = verify_token(page_id, token)
+    except FacebookError as exc:
+        db.set_setting(FB_KEY_LAST_ERROR, str(exc))
+        return FacebookTestResult(ok=False, error=str(exc))
+
+    name = info.get("name", "")
+    link = info.get("link") or f"https://www.facebook.com/{info.get('id', page_id)}"
+    db.set_setting(FB_KEY_PAGE_NAME, name)
+    db.set_setting(FB_KEY_PAGE_LINK, link)
+    db.delete_setting(FB_KEY_LAST_ERROR)
+
+    return FacebookTestResult(ok=True, page_name=name, page_link=link)
+
+
+@app.post("/api/admin/events/{event_id}/facebook-publish", response_model=FacebookPublishResult)
+def admin_fb_publish(
+    event_id: str, request: Request, _: dict = Depends(auth.require_admin)
+) -> FacebookPublishResult:
+    """Публикува събитието на Facebook страницата веднага."""
+    event = db.get_event(event_id)
+    if not event:
+        raise HTTPException(status_code=404, detail="Събитието не е намерено")
+    return _fb_publish_event(event, _public_base(request))
+
+
+@app.get("/api/admin/facebook/posts")
+def admin_fb_posts(_: dict = Depends(auth.require_admin)) -> list[dict]:
+    """История на публикациите (за да се вижда какво е публикувано)."""
+    return db.list_fb_posts()
 
 
 # ---------------------------------------------------------------------- #
@@ -657,7 +835,7 @@ def admin_list_events(_: dict = Depends(auth.require_admin)) -> list[Event]:
 
 @app.post("/api/admin/events", response_model=Event, status_code=201)
 def admin_create_event(
-    payload: EventInput, user: dict = Depends(auth.require_admin)
+    payload: EventInput, request: Request, user: dict = Depends(auth.require_admin)
 ) -> Event:
     event = Event(
         id=f"evt-{secrets.token_hex(6)}",
@@ -667,6 +845,13 @@ def admin_create_event(
     )
     db.save_event(event, created_by=user["id"])
     _load_index()
+
+    if _fb_auto_enabled():
+        try:
+            _fb_publish_event(event, _public_base(request))
+        except Exception:  # noqa: BLE001
+            pass
+
     return event
 
 

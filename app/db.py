@@ -86,6 +86,26 @@ CREATE TABLE IF NOT EXISTS tickets (
 
 CREATE INDEX IF NOT EXISTS idx_tickets_status ON tickets(status);
 CREATE INDEX IF NOT EXISTS idx_tickets_user ON tickets(user_id);
+
+-- Настройки на приложението (ключ/стойност). Пазим напр. Facebook Page ID
+-- и Page Access Token, за да може одобрените събития да се публикуват
+-- автоматично през Graph API.
+CREATE TABLE IF NOT EXISTS settings (
+    key        TEXT PRIMARY KEY,
+    value      TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL
+);
+
+-- История на публикациите във Facebook (за да не се публикува два пъти
+-- едно и също събитие и да се вижда какво е станало).
+CREATE TABLE IF NOT EXISTS fb_posts (
+    event_id   TEXT PRIMARY KEY,
+    post_id    TEXT,
+    status     TEXT NOT NULL DEFAULT 'pending',
+    message    TEXT NOT NULL DEFAULT '',
+    error      TEXT,
+    created_at TEXT NOT NULL
+);
 """
 
 
@@ -506,3 +526,70 @@ def count_tickets(status: str | None = None) -> int:
     with connect() as conn:
         row = conn.execute(query, params).fetchone()
     return int(row["n"])
+
+
+# ---------------------------------------------------------------------- #
+# Настройки (ключ/стойност)
+# ---------------------------------------------------------------------- #
+def get_setting(key: str, default: str = "") -> str:
+    with connect() as conn:
+        row = conn.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+    return row["value"] if row else default
+
+
+def set_setting(key: str, value: str) -> None:
+    with connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
+            ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at
+            """,
+            (key, value, datetime.now().isoformat()),
+        )
+
+
+def delete_setting(key: str) -> None:
+    with connect() as conn:
+        conn.execute("DELETE FROM settings WHERE key = ?", (key,))
+
+
+# ---------------------------------------------------------------------- #
+# Facebook публикации
+# ---------------------------------------------------------------------- #
+def get_fb_post(event_id: str) -> dict[str, Any] | None:
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM fb_posts WHERE event_id = ?", (event_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def save_fb_post(
+    event_id: str,
+    *,
+    status: str,
+    post_id: str | None = None,
+    message: str = "",
+    error: str | None = None,
+) -> None:
+    with connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO fb_posts (event_id, post_id, status, message, error, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(event_id) DO UPDATE SET
+                post_id=excluded.post_id, status=excluded.status,
+                message=excluded.message, error=excluded.error
+            """,
+            (event_id, post_id, status, message, error, datetime.now().isoformat()),
+        )
+
+
+def list_fb_posts() -> list[dict[str, Any]]:
+    with connect() as conn:
+        rows = conn.execute("SELECT * FROM fb_posts ORDER BY created_at DESC").fetchall()
+    return [dict(r) for r in rows]
+
+
+def delete_fb_post(event_id: str) -> bool:
+    with connect() as conn:
+        cur = conn.execute("DELETE FROM fb_posts WHERE event_id = ?", (event_id,))
+    return cur.rowcount > 0

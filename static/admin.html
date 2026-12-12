@@ -7,9 +7,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=26" />
-  <link rel="stylesheet" href="/static/admin.css?v=26" />
-  <link rel="stylesheet" href="/static/tickets.css?v=26" />
+  <link rel="stylesheet" href="/static/styles.css?v=27" />
+  <link rel="stylesheet" href="/static/admin.css?v=27" />
+  <link rel="stylesheet" href="/static/tickets.css?v=27" />
 </head>
 <body class="admin-body">
   <div class="bg-glow" aria-hidden="true"></div>
@@ -49,6 +49,7 @@
         Заявки <span class="ticket-badge-count" id="pendingBadge" hidden>0</span>
       </button>
       <button class="admin-tab" data-tab="users" type="button">Потребители</button>
+      <button class="admin-tab" data-tab="settings" type="button">Настройки</button>
     </div>
 
     <!-- СЪБИТИЯ -->
@@ -215,6 +216,93 @@
         </table>
       </div>
     </section>
+
+    <!-- НАСТРОЙКИ -->
+    <section class="admin-panel" id="panelSettings" hidden>
+      <div class="fb-settings-box">
+        <div class="fb-settings-head">
+          <div>
+            <h3 class="scrape-title">Автоматично публикуване във Facebook</h3>
+            <p class="scrape-sub">
+              Свържи страницата <strong>Dobrich Pulse</strong> през официалния
+              Graph API. След като е свързана, всяко одобрено събитие се
+              публикува на страницата автоматично.
+            </p>
+          </div>
+          <span class="fb-state" id="fbState">—</span>
+        </div>
+
+        <div class="fb-steps">
+          <h4>Как се взима токен (еднократно, ~5 минути)</h4>
+          <ol>
+            <li>
+              Отвори
+              <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener">
+                developers.facebook.com/apps</a
+              >
+              → <strong>Create App</strong> → тип <strong>Business</strong>.
+            </li>
+            <li>
+              В приложението: <strong>Add Product</strong> →
+              <strong>Facebook Login for Business</strong>.
+            </li>
+            <li>
+              Отвори
+              <a href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noopener">
+                Graph API Explorer</a
+              >
+              и избери своето приложение горе вдясно.
+            </li>
+            <li>
+              В <strong>Permissions</strong> добави:
+              <code>pages_show_list</code>, <code>pages_manage_posts</code>,
+              <code>pages_read_engagement</code>.
+            </li>
+            <li>
+              Натисни <strong>Generate Access Token</strong> и се логни с акаунта,
+              който администрира страницата.
+            </li>
+            <li>
+              Върни се в Explorer → <strong>Get Page Access Token</strong> (или
+              <code>GET /me/accounts</code>) и копирай токена на
+              <strong>страницата</strong>, не потребителския.
+            </li>
+            <li>Постави го по-долу и натисни <strong>Провери връзката</strong>.</li>
+          </ol>
+          <p class="fb-note">
+            Токенът от Explorer е краткотраен (~1 час). За дълготраен ползвай
+            <code>fb_exchange_token</code> — виж
+            <code>app/facebook_api.py</code> за точната заявка.
+          </p>
+        </div>
+
+        <form class="fb-form" id="fbForm">
+          <label class="field">
+            <span>Page ID</span>
+            <input id="fbPageId" placeholder="123456789012345" autocomplete="off" />
+          </label>
+          <label class="field">
+            <span>Page Access Token</span>
+            <input
+              id="fbToken"
+              type="password"
+              placeholder="Остави празно, за да запазиш стария"
+              autocomplete="off"
+            />
+          </label>
+          <label class="fb-check">
+            <input id="fbAuto" type="checkbox" />
+            <span>Публикувай автоматично при одобрение на заявка</span>
+          </label>
+          <div class="fb-form-actions">
+            <button class="btn btn-primary" id="fbSaveBtn" type="submit">Запази</button>
+            <button class="btn btn-ghost" id="fbTestBtn" type="button">Провери връзката</button>
+            <button class="btn btn-ghost danger" id="fbClearBtn" type="button">Изтрий токена</button>
+          </div>
+          <p class="fb-status" id="fbSettingsStatus" hidden></p>
+        </form>
+      </div>
+    </section>
   </main>
 
   <!-- МОДАЛ ЗА СЪБИТИЕ -->
@@ -319,6 +407,6 @@
     </div>
   </div>
 
-  <script src="/static/admin.js?v=26"></script>
+  <script src="/static/admin.js?v=27"></script>
 </body>
 </html>

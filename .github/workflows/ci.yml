@@ -218,12 +218,52 @@ jobs:
               assert "#Добрич" in fb_data["text"]
               assert fb_data["share_url"].startswith("https://www.facebook.com/sharer/")
               assert fb_data["page"].startswith("https://www.facebook.com/")
+              assert fb_data["auto"] is False, "без токен не бива да е авто"
+
+              # --- Facebook настройки (без реален Graph API) ---
+              s = client.get("/api/admin/facebook/settings")
+              assert s.status_code == 200
+              assert s.json()["has_token"] is False
+              assert s.json()["auto_publish"] is False
+
+              saved = client.put(
+                  "/api/admin/facebook/settings",
+                  json={
+                      "page_id": "123456789",
+                      "access_token": "EAAGfakeTokenForCI123456",
+                      "auto_publish": True,
+                  },
+              )
+              assert saved.status_code == 200, saved.text
+              assert saved.json()["has_token"] is True
+              assert saved.json()["auto_publish"] is True
+              # токенът не бива да излиза към браузъра
+              assert "EAAGfakeTokenForCI123456" not in saved.text
+
+              # празен токен не изтрива стария
+              again_saved = client.put(
+                  "/api/admin/facebook/settings",
+                  json={"page_id": "123456789", "access_token": "", "auto_publish": True},
+              )
+              assert again_saved.json()["has_token"] is True
+
+              # авто-публикацията е включена, но без реален токен ще гръмне —
+              # затова проверяваме само че endpoint-ът е защитен и отговаря.
+              assert client.get("/api/admin/facebook/posts").status_code == 200
+
+              cleared = client.delete("/api/admin/facebook/settings")
+              assert cleared.status_code == 200
+              assert client.get("/api/admin/facebook/settings").json()["has_token"] is False
 
               # Скрейпът е само за админи (не викаме реалния сайт в CI).
               client.post("/api/auth/logout")
               assert client.post("/api/admin/scrape", json={}).status_code == 401
               assert client.post("/api/admin/parse-batch", json={"text": "x"}).status_code == 401
               assert client.get(f"/api/admin/events/{event_id}/facebook-post").status_code == 401
+              assert client.get("/api/admin/facebook/settings").status_code == 401
+              assert client.put("/api/admin/facebook/settings", json={}).status_code == 401
+              assert client.post("/api/admin/facebook/test").status_code == 401
+              assert client.get("/api/admin/facebook/posts").status_code == 401
 
-              print("OK: auth + тикети + пакетен импорт + Facebook споделяне работят")
+              print("OK: auth + тикети + пакетен импорт + Facebook работят")
           PY

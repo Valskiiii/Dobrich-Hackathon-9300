@@ -152,6 +152,44 @@ class TicketStats(BaseModel):
 
 
 # ---------------------------------------------------------------------- #
+# Facebook автоматично публикуване
+# ---------------------------------------------------------------------- #
+class FacebookSettingsIn(BaseModel):
+    """Настройки за автоматично публикуване във Facebook."""
+
+    page_id: str = ""
+    access_token: str = ""
+    # Публикувай автоматично при одобрение на заявка.
+    auto_publish: bool = False
+
+
+class FacebookSettingsOut(BaseModel):
+    page_id: str = ""
+    # Токенът никога не се връща към браузъра — само индикатор, че е зададен.
+    has_token: bool = False
+    token_hint: str = ""
+    auto_publish: bool = False
+    page_name: str = ""
+    page_link: str = ""
+    verified: bool = False
+    last_error: str = ""
+
+
+class FacebookTestResult(BaseModel):
+    ok: bool
+    page_name: str = ""
+    page_link: str = ""
+    error: str = ""
+
+
+class FacebookPublishResult(BaseModel):
+    ok: bool
+    post_id: str = ""
+    post_url: str = ""
+    error: str = ""
+
+
+# ---------------------------------------------------------------------- #
 # Импорт от Facebook пост
 # ---------------------------------------------------------------------- #
 class ParsePostRequest(BaseModel):
