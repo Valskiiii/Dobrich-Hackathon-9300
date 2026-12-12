@@ -483,5 +483,115 @@ jobs:
                   == 200
               )
 
+              # --- Разчитане на снимка (vision LLM) ---
+              from app.llm import _extract_json, _parse_dt, normalize
+
+              # JSON се извлича и от ```json обвивка или текст около него.
+              assert _extract_json('{"a": 1}') == {"a": 1}
+              assert _extract_json('```json\n{"a": 1}\n```') == {"a": 1}
+              assert _extract_json('Ето: {"a": 1} готово') == {"a": 1}
+
+              # Дати в различни формати.
+              assert _parse_dt("2026-12-20T19:00:00") == _dt(2026, 12, 20, 19, 0)
+              assert _parse_dt("2026-12-20T19:00") == _dt(2026, 12, 20, 19, 0)
+              assert _parse_dt("2026-12-20") == _dt(2026, 12, 20)
+              assert _parse_dt("утре") is None
+              assert _parse_dt(None) is None
+
+              # Нормализация: чистене, категории, тагове, confidence.
+              norm = normalize(
+                  {
+                      "title": "  Коледен концерт  ",
+                      "description": "Хорът пее\nколедни песни.",
+                      "category": "Музика",
+                      "start": "2026-12-20T19:00:00",
+                      "end": "2026-12-20T21:00:00",
+                      "price": "15 лв",
+                      "tags": ["#коледа", "концерт", "КОЛЕДА", ""],
+                      "confidence": {"title": "high", "start": "HIGH", "venue": "незнам"},
+                      "warnings": ["Годината не се чете", ""],
+                  }
+              )
+              assert norm["title"] == "Коледен концерт"
+              assert norm["description"] == "Хорът пее коледни песни."
+              assert norm["category"] == "Музика"
+              assert norm["start"] == _dt(2026, 12, 20, 19, 0)
+              assert norm["end"] == _dt(2026, 12, 20, 21, 0)
+              assert norm["tags"] == ["коледа", "концерт"]
+              assert norm["confidence"] == {"title": "high", "start": "high"}
+              assert norm["warnings"] == ["Годината не се чете"]
+
+              # Непозната категория → „Друго“; край преди начало → None.
+              assert normalize({"category": "Фестивал"})["category"] == "Друго"
+              assert (
+                  normalize(
+                      {"start": "2026-12-20T19:00:00", "end": "2026-12-19T19:00:00"}
+                  )["end"]
+                  is None
+              )
+              assert normalize({"price": "null"})["price"] is None
+              assert normalize({})["tags"] == []
+
+              # --- /api/scan: изключен LLM, но снимката пак се качва ---
+              assert client.get("/api/llm/status").json()["enabled"] is False
+
+              scan = client.post(
+                  "/api/scan", files={"file": ("broshura.png", png, "image/png")}
+              )
+              assert scan.status_code == 200, scan.text
+              scan_data = scan.json()
+              assert scan_data["ok"] is False
+              assert scan_data["image_url"].startswith("/uploads/")
+              assert "не е включено" in scan_data["error"]
+
+              # Текстов файл → 415.
+              assert (
+                  client.post(
+                      "/api/scan", files={"file": ("a.txt", b"hello", "text/plain")}
+                  ).status_code
+                  == 415
+              )
+
+              # Настройки: запис, скриване на ключа, изчистване.
+              llm_saved = client.put(
+                  "/api/admin/llm/settings",
+                  json={
+                      "base_url": "https://api.openai.com/v1",
+                      "model": "gpt-4o-mini",
+                      "api_key": "sk-fakeKeyForCI123456",
+                      "enabled": True,
+                  },
+              )
+              assert llm_saved.status_code == 200, llm_saved.text
+              assert llm_saved.json()["has_key"] is True
+              assert llm_saved.json()["enabled"] is True
+              # ключът не бива да излиза към браузъра
+              assert "sk-fakeKeyForCI123456" not in llm_saved.text
+              assert client.get("/api/llm/status").json()["enabled"] is True
+
+              # Празен ключ не изтрива стария.
+              again = client.put(
+                  "/api/admin/llm/settings",
+                  json={"base_url": "", "model": "", "api_key": "", "enabled": True},
+              )
+              assert again.json()["has_key"] is True
+
+              # Изчистване → изключено.
+              assert client.delete("/api/admin/llm/settings").status_code == 200
+              assert client.get("/api/llm/status").json()["enabled"] is False
+
+              # LLM endpoint-ите са само за админи.
+              client.post("/api/auth/logout")
+              assert client.get("/api/admin/llm/settings").status_code == 401
+              assert client.put("/api/admin/llm/settings", json={}).status_code == 401
+              assert client.post("/api/admin/llm/test").status_code == 401
+              assert client.delete("/api/admin/llm/settings").status_code == 401
+              assert (
+                  client.post(
+                      "/api/scan", files={"file": ("a.png", png, "image/png")}
+                  ).status_code
+                  == 401
+              )
+
               print("OK: auth + тикети + пакетен импорт + Facebook работят")
           PY

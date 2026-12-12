@@ -19,6 +19,14 @@ from .eventim_source import EventimSourceError, fetch_events as fetch_eventim_ev
 from .facebook_api import FacebookError, publish_post, verify_token
 from .geocoder import DOBRICH_CENTER, geocode_event
 from .index import EventIndex
+from .llm import (
+    DEFAULT_BASE_URL as LLM_DEFAULT_BASE_URL,
+    DEFAULT_MODEL as LLM_DEFAULT_MODEL,
+    LlmError,
+    LlmNotConfigured,
+    extract_event as llm_extract_event,
+    verify as llm_verify,
+)
 from .ycd_source import YcdSourceError, fetch_events as fetch_ycd_events
 from .models import (
     AttendanceOut,
@@ -31,6 +39,9 @@ from .models import (
     FacebookSettingsIn,
     FacebookSettingsOut,
     FacebookTestResult,
+    LlmSettingsIn,
+    LlmSettingsOut,
+    LlmTestResult,
     LoginRequest,
     ParsedBatchItem,
     ParsedEventOut,
@@ -40,6 +51,7 @@ from .models import (
     PublishBatchRequest,
     PublishBatchResponse,
     RegisterRequest,
+    ScanResult,
     ScrapeRequest,
     ScrapeResult,
     StatsResponse,
@@ -496,6 +508,177 @@ def _looks_like_image(data: bytes) -> bool:
     if data[:4] == b"RIFF" and data[8:12] == b"WEBP":  # WebP
         return True
     return False
+
+
+# ---------------------------------------------------------------------- #
+# Разчитане на снимка на брошура чрез vision LLM
+# ---------------------------------------------------------------------- #
+LLM_KEY_BASE_URL = "llm_base_url"
+LLM_KEY_MODEL = "llm_model"
+LLM_KEY_API_KEY = "llm_api_key"
+LLM_KEY_ENABLED = "llm_enabled"
+LLM_KEY_LAST_ERROR = "llm_last_error"
+
+
+def _llm_settings_out() -> LlmSettingsOut:
+    key = db.get_setting(LLM_KEY_API_KEY)
+    return LlmSettingsOut(
+        base_url=db.get_setting(LLM_KEY_BASE_URL, LLM_DEFAULT_BASE_URL),
+        model=db.get_setting(LLM_KEY_MODEL, LLM_DEFAULT_MODEL),
+        has_key=bool(key),
+        key_hint=(key[:6] + "…" + key[-4:]) if len(key) > 12 else "",
+        enabled=db.get_setting(LLM_KEY_ENABLED) == "1",
+        last_error=db.get_setting(LLM_KEY_LAST_ERROR) or None,
+    )
+
+
+def _llm_ready() -> bool:
+    """Разчитането работи само с включен флаг и зададен ключ."""
+    return db.get_setting(LLM_KEY_ENABLED) == "1" and bool(db.get_setting(LLM_KEY_API_KEY))
+
+
+@app.get("/api/llm/status")
+def llm_status() -> dict:
+    """Публичен статус — дали бутонът „Снимай брошура“ има смисъл.
+
+    Не връща ключа, само дали е конфигуриран.
+    """
+    return {"enabled": _llm_ready()}
+
+
+@app.post("/api/scan", response_model=ScanResult)
+async def scan_brochure(
+    file: UploadFile = File(...), user: dict = Depends(auth.require_user)
+) -> ScanResult:
+    """Разчита снимка на брошура и връща попълнени данни за събитие.
+
+    Снимката се качва в `data/uploads/` (за да може да се ползва после
+    като снимка на заявката) и се праща към vision модела. Ако моделът
+    не е конфигуриран или гръмне, връщаме `ok=false` с обяснение, но
+    `image_url` пак е наличен — потребителят може да попълни ръчно.
+    """
+    content_type = (file.content_type or "").lower()
+    if content_type not in ALLOWED_IMAGE_TYPES:
+        raise HTTPException(
+            status_code=415, detail="Позволени формати: JPEG, PNG, WebP, GIF."
+        )
+
+    data = await file.read()
+    if not data:
+        raise HTTPException(status_code=400, detail="Файлът е празен.")
+    if len(data) > MAX_IMAGE_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Файлът е твърде голям (макс. {MAX_IMAGE_BYTES // (1024 * 1024)} MB).",
+        )
+    if not _looks_like_image(data):
+        raise HTTPException(status_code=415, detail="Файлът не е валидно изображение.")
+
+    # 1. Качваме снимката — тя остава, дори разчитането да се провали.
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    ext = ALLOWED_IMAGE_TYPES[content_type]
+    name = f"{secrets.token_hex(12)}{ext}"
+    (UPLOAD_DIR / name).write_bytes(data)
+    image_url = f"/uploads/{name}"
+
+    # 2. Разчитаме с модела.
+    if not _llm_ready():
+        return ScanResult(
+            ok=False,
+            image_url=image_url,
+            error=(
+                "Разчитането на снимки не е включено. "
+                "Администратор може да го включи от /admin → Настройки."
+            ),
+        )
+
+    try:
+        parsed = llm_extract_event(
+            data,
+            content_type,
+            base_url=db.get_setting(LLM_KEY_BASE_URL, LLM_DEFAULT_BASE_URL),
+            api_key=db.get_setting(LLM_KEY_API_KEY),
+            model=db.get_setting(LLM_KEY_MODEL, LLM_DEFAULT_MODEL),
+        )
+    except LlmNotConfigured as exc:
+        return ScanResult(ok=False, image_url=image_url, error=str(exc))
+    except LlmError as exc:
+        db.set_setting(LLM_KEY_LAST_ERROR, str(exc))
+        return ScanResult(ok=False, image_url=image_url, error=str(exc))
+
+    db.delete_setting(LLM_KEY_LAST_ERROR)
+
+    return ScanResult(
+        ok=True,
+        image_url=image_url,
+        parsed=ParsedEventOut(
+            title=parsed["title"],
+            description=parsed["description"],
+            category=parsed["category"],
+            start=parsed["start"],
+            end=parsed["end"],
+            venue=parsed["venue"],
+            address=parsed["address"],
+            price=parsed["price"],
+            organizer=parsed["organizer"],
+            source_url=parsed["source_url"],
+            tags=parsed["tags"],
+            confidence=parsed["confidence"],
+            warnings=parsed["warnings"],
+        ),
+    )
+
+
+# --- Админ: LLM настройки ---------------------------------------------- #
+@app.get("/api/admin/llm/settings", response_model=LlmSettingsOut)
+def admin_llm_get_settings(_: dict = Depends(auth.require_admin)) -> LlmSettingsOut:
+    """Текущи LLM настройки (ключът не се връща)."""
+    return _llm_settings_out()
+
+
+@app.put("/api/admin/llm/settings", response_model=LlmSettingsOut)
+def admin_llm_save_settings(
+    payload: LlmSettingsIn, _: dict = Depends(auth.require_admin)
+) -> LlmSettingsOut:
+    """Записва base URL, модел, ключ и флага за включване."""
+    db.set_setting(LLM_KEY_BASE_URL, payload.base_url.strip() or LLM_DEFAULT_BASE_URL)
+    db.set_setting(LLM_KEY_MODEL, payload.model.strip() or LLM_DEFAULT_MODEL)
+    db.set_setting(LLM_KEY_ENABLED, "1" if payload.enabled else "0")
+
+    # Празен ключ означава „не променяй“.
+    if payload.api_key.strip():
+        db.set_setting(LLM_KEY_API_KEY, payload.api_key.strip())
+
+    return _llm_settings_out()
+
+
+@app.delete("/api/admin/llm/settings")
+def admin_llm_clear_settings(_: dict = Depends(auth.require_admin)) -> dict:
+    """Изтрива ключа и изключва разчитането."""
+    for key in (
+        LLM_KEY_BASE_URL,
+        LLM_KEY_MODEL,
+        LLM_KEY_API_KEY,
+        LLM_KEY_ENABLED,
+        LLM_KEY_LAST_ERROR,
+    ):
+        db.delete_setting(key)
+    return {"status": "cleared"}
+
+
+@app.post("/api/admin/llm/test", response_model=LlmTestResult)
+def admin_llm_test(_: dict = Depends(auth.require_admin)) -> LlmTestResult:
+    """Проверява дали ключът и моделът работят."""
+    result = llm_verify(
+        db.get_setting(LLM_KEY_BASE_URL, LLM_DEFAULT_BASE_URL),
+        db.get_setting(LLM_KEY_API_KEY),
+        db.get_setting(LLM_KEY_MODEL, LLM_DEFAULT_MODEL),
+    )
+    return LlmTestResult(
+        ok=bool(result.get("ok")),
+        error=result.get("error"),
+        models=result.get("models", []),
+    )
 
 
 @app.get("/api/tickets/mine", response_model=list[TicketOut])

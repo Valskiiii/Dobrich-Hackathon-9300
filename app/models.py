@@ -266,6 +266,40 @@ class PublishBatchResponse(BaseModel):
 
 
 # ---------------------------------------------------------------------- #
+# Извличане на събитие от снимка (vision LLM)
+# ---------------------------------------------------------------------- #
+class ScanResult(BaseModel):
+    """Резултат от разчитане на снимка на брошура/плакат."""
+
+    ok: bool = True
+    image_url: str = ""
+    parsed: ParsedEventOut = Field(default_factory=ParsedEventOut)
+    error: str | None = None
+
+
+class LlmSettingsIn(BaseModel):
+    base_url: str = ""
+    model: str = ""
+    api_key: str = ""
+    enabled: bool = False
+
+
+class LlmSettingsOut(BaseModel):
+    base_url: str = ""
+    model: str = ""
+    has_key: bool = False
+    key_hint: str = ""
+    enabled: bool = False
+    last_error: str | None = None
+
+
+class LlmTestResult(BaseModel):
+    ok: bool = False
+    error: str | None = None
+    models: list[str] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------------- #
 # Скрейп от visit.dobrich.bg
 # ---------------------------------------------------------------------- #
 class ScrapeRequest(BaseModel):

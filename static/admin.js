@@ -15,6 +15,7 @@ const state = {
   batch: null,
   search: "",
   fb: null,
+  llm: null,
 };
 
 const MONTHS = ["яну", "фев", "мар", "апр", "май", "юни", "юли", "авг", "сеп", "окт", "ное", "дек"];
@@ -174,6 +175,107 @@ async function clearFbSettings() {
     await loadFbSettings();
   } catch (err) {
     showFbSettingsStatus(err.message, "warn");
+  }
+}
+
+/* --------------------- LLM настройки (разчитане на снимки) --------------------- */
+
+async function loadLlmSettings() {
+  try {
+    const s = await api("/api/admin/llm/settings");
+    state.llm = s;
+
+    el("llmBaseUrl").value = s.base_url || "";
+    el("llmModel").value = s.model || "";
+    el("llmKey").value = "";
+    el("llmKey").placeholder = s.has_key
+      ? `Зададен (${s.key_hint}) — остави празно, за да го запазиш`
+      : "sk-…";
+    el("llmEnabled").checked = !!s.enabled;
+
+    const badge = el("llmState");
+    if (s.enabled && s.has_key) {
+      badge.textContent = "✓ включено";
+      badge.className = "fb-state is-ok";
+    } else if (s.has_key) {
+      badge.textContent = "ключ зададен, изключено";
+      badge.className = "fb-state is-warn";
+    } else {
+      badge.textContent = "не е настроено";
+      badge.className = "fb-state";
+    }
+
+    if (s.last_error) {
+      showLlmSettingsStatus("⚠ " + s.last_error, "warn");
+    } else {
+      el("llmSettingsStatus").hidden = true;
+    }
+  } catch (err) {
+    showLlmSettingsStatus(err.message, "warn");
+  }
+}
+
+function showLlmSettingsStatus(msg, kind) {
+  const s = el("llmSettingsStatus");
+  s.textContent = msg;
+  s.className = "fb-status " + (kind === "ok" ? "is-ok" : "is-warn");
+  s.hidden = false;
+}
+
+async function saveLlmSettings(e) {
+  e.preventDefault();
+  const btn = el("llmSaveBtn");
+  btn.disabled = true;
+  try {
+    await api("/api/admin/llm/settings", {
+      method: "PUT",
+      body: JSON.stringify({
+        base_url: el("llmBaseUrl").value.trim(),
+        model: el("llmModel").value.trim(),
+        api_key: el("llmKey").value.trim(),
+        enabled: el("llmEnabled").checked,
+      }),
+    });
+    await loadLlmSettings();
+    showLlmSettingsStatus("✓ Запазено.", "ok");
+  } catch (err) {
+    showLlmSettingsStatus(err.message, "warn");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function testLlmConnection() {
+  const btn = el("llmTestBtn");
+  btn.disabled = true;
+  showLlmSettingsStatus("Проверявам…", "ok");
+  try {
+    const r = await api("/api/admin/llm/test", { method: "POST" });
+    if (r.ok) {
+      const count = (r.models || []).length;
+      showLlmSettingsStatus(
+        count ? `✓ Връзката работи (${count} модела налични).` : "✓ Връзката работи.",
+        "ok"
+      );
+      await loadLlmSettings();
+    } else {
+      showLlmSettingsStatus("⚠ " + r.error, "warn");
+    }
+  } catch (err) {
+    showLlmSettingsStatus(err.message, "warn");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function clearLlmSettings() {
+  if (!confirm("Да изтрия ли LLM ключа и да изключа разчитането на снимки?")) return;
+  try {
+    await api("/api/admin/llm/settings", { method: "DELETE" });
+    showLlmSettingsStatus("Ключът е изтрит.", "ok");
+    await loadLlmSettings();
+  } catch (err) {
+    showLlmSettingsStatus(err.message, "warn");
   }
 }
 
@@ -1029,7 +1131,10 @@ function initTabs() {
       el("panelSettings").hidden = name !== "settings";
       el("newEventBtn").hidden = name !== "events";
       if (name === "tickets") loadTickets();
-      if (name === "settings") loadFbSettings();
+      if (name === "settings") {
+        loadFbSettings();
+        loadLlmSettings();
+      }
     });
   });
 
@@ -1078,6 +1183,10 @@ async function init() {
   el("fbForm").addEventListener("submit", saveFbSettings);
   el("fbTestBtn").addEventListener("click", testFbConnection);
   el("fbClearBtn").addEventListener("click", clearFbSettings);
+
+  el("llmForm").addEventListener("submit", saveLlmSettings);
+  el("llmTestBtn").addEventListener("click", testLlmConnection);
+  el("llmClearBtn").addEventListener("click", clearLlmSettings);
 
   el("adminSearch").addEventListener("input", (e) => {
     state.search = e.target.value.trim();

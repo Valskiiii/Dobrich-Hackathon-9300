@@ -7,9 +7,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=34" />
-  <link rel="stylesheet" href="/static/admin.css?v=34" />
-  <link rel="stylesheet" href="/static/tickets.css?v=34" />
+  <link rel="stylesheet" href="/static/styles.css?v=35" />
+  <link rel="stylesheet" href="/static/admin.css?v=35" />
+  <link rel="stylesheet" href="/static/tickets.css?v=35" />
 </head>
 <body class="admin-body">
   <div class="bg-glow" aria-hidden="true"></div>
@@ -305,6 +305,78 @@
           <p class="fb-status" id="fbSettingsStatus" hidden></p>
         </form>
       </div>
+
+      <!-- РАЗЧИТАНЕ НА СНИМКИ (VISION LLM) -->
+      <div class="fb-settings-box">
+        <div class="fb-settings-head">
+          <div>
+            <h3 class="scrape-title">Разчитане на снимки (vision LLM)</h3>
+            <p class="scrape-sub">
+              Потребителите могат да снимат плакат или брошура на
+              <code>/submit</code>, а моделът извлича заглавие, дата, място и
+              цена. Резултатът се показва като обикновена заявка в таб
+              <strong>Заявки</strong>.
+            </p>
+          </div>
+          <span class="fb-state" id="llmState">—</span>
+        </div>
+
+        <div class="fb-steps">
+          <h4>Как се настройва</h4>
+          <ol>
+            <li>
+              Вземи API ключ от доставчик с OpenAI-съвместим API —
+              <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">OpenAI</a>,
+              <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">OpenRouter</a>,
+              <a href="https://console.groq.com/keys" target="_blank" rel="noopener">Groq</a>
+              или локален <strong>Ollama</strong>.
+            </li>
+            <li>
+              Задай <strong>Base URL</strong> (напр.
+              <code>https://api.openai.com/v1</code>) и
+              <strong>модел с vision</strong> (напр. <code>gpt-4o-mini</code>,
+              <code>qwen2.5-vl-72b-instruct</code>).
+            </li>
+            <li>Постави ключа, сложи отметка <strong>Включи разчитането</strong> и запази.</li>
+            <li>Натисни <strong>Провери връзката</strong>, за да си сигурен, че работи.</li>
+          </ol>
+          <p class="fb-note">
+            Ключът се пази в базата и <strong>никога</strong> не се връща към
+            браузъра. Ако разчитането е изключено, зоната „Снимай брошурата“ не
+            се показва на потребителите.
+          </p>
+        </div>
+
+        <form class="fb-form" id="llmForm">
+          <label class="field">
+            <span>Base URL</span>
+            <input id="llmBaseUrl" placeholder="https://api.openai.com/v1" autocomplete="off" />
+          </label>
+          <label class="field">
+            <span>Модел (с vision)</span>
+            <input id="llmModel" placeholder="gpt-4o-mini" autocomplete="off" />
+          </label>
+          <label class="field">
+            <span>API ключ</span>
+            <input
+              id="llmKey"
+              type="password"
+              placeholder="Остави празно, за да запазиш стария"
+              autocomplete="off"
+            />
+          </label>
+          <label class="fb-check">
+            <input id="llmEnabled" type="checkbox" />
+            <span>Включи разчитането на снимки на /submit</span>
+          </label>
+          <div class="fb-form-actions">
+            <button class="btn btn-primary" id="llmSaveBtn" type="submit">Запази</button>
+            <button class="btn btn-ghost" id="llmTestBtn" type="button">Провери връзката</button>
+            <button class="btn btn-ghost danger" id="llmClearBtn" type="button">Изтрий ключа</button>
+          </div>
+          <p class="fb-status" id="llmSettingsStatus" hidden></p>
+        </form>
+      </div>
     </section>
   </main>
 
@@ -410,6 +482,6 @@
     </div>
   </div>
 
-  <script src="/static/admin.js?v=34"></script>
+  <script src="/static/admin.js?v=35"></script>
 </body>
 </html>

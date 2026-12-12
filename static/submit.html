@@ -7,9 +7,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=33" />
-  <link rel="stylesheet" href="/static/admin.css?v=23" />
-  <link rel="stylesheet" href="/static/tickets.css?v=26" />
+  <link rel="stylesheet" href="/static/styles.css?v=34" />
+  <link rel="stylesheet" href="/static/admin.css?v=24" />
+  <link rel="stylesheet" href="/static/tickets.css?v=28" />
 </head>
 <body class="admin-body">
   <div class="bg-glow" aria-hidden="true"></div>
@@ -48,6 +48,45 @@
       <section class="ticket-card">
         <div class="auth-alert" id="formAlert" hidden></div>
         <div class="auth-alert ok" id="successAlert" hidden></div>
+
+        <!-- СНИМАЙ БРОШУРА (vision LLM) -->
+        <div class="scan-box" id="scanBox" hidden>
+          <div class="scan-head">
+            <span class="scan-icon">📷</span>
+            <div>
+              <h2 class="scan-title">Снимай брошурата</h2>
+              <p class="scan-sub">
+                Снимай плаката или флаера — ще попълним данните вместо теб.
+                После само провери и коригирай.
+              </p>
+            </div>
+          </div>
+
+          <input type="file" id="scanInput" accept="image/*" capture="environment" hidden />
+
+          <div class="scan-actions">
+            <button class="btn btn-primary" id="scanBtn" type="button">
+              📷 Снимай или избери снимка
+            </button>
+            <span class="scan-hint">JPEG, PNG, WebP или GIF · до 5 MB</span>
+          </div>
+
+          <div class="scan-progress" id="scanProgress" hidden>
+            <span class="upload-spinner"></span>
+            <span id="scanProgressText">Разчитам снимката…</span>
+          </div>
+
+          <div class="scan-result" id="scanResult" hidden>
+            <div class="scan-result-head">
+              <span class="scan-result-icon" id="scanResultIcon">✓</span>
+              <span id="scanResultText"></span>
+            </div>
+            <img class="scan-thumb" id="scanThumb" alt="Разчетена брошура" hidden />
+            <ul class="scan-warnings" id="scanWarnings" hidden></ul>
+          </div>
+
+          <p class="upload-error" id="scanError" hidden></p>
+        </div>
 
         <form id="ticketForm">
           <div class="form-grid">
@@ -147,6 +186,6 @@
     </div>
   </main>
 
-  <script src="/static/tickets.js?v=23"></script>
+  <script src="/static/tickets.js?v=24"></script>
 </body>
 </html>
