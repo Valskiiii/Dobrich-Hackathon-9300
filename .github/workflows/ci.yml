@@ -267,6 +267,45 @@ jobs:
               assert pe.source_url.endswith("-22429587/")
               assert "eventim" in pe.tags
 
+              # --- Карта: геокодер + /api/map/events ---
+              from app.geocoder import DOBRICH_CENTER, geocode
+
+              # Речникът работи без мрежа.
+              lat, lon, label = geocode("Летен театър", "Добрич", use_network=False)
+              assert label == "Летен театър", label
+              assert 43.5 < lat < 43.6 and 27.8 < lon < 27.9, (lat, lon)
+
+              lat2, lon2, label2 = geocode("Концертна зала ,,Добрич“", "ул. Независимост 7", use_network=False)
+              assert label2 == "Концертна зала „Добрич“", label2
+
+              # Непознато място → центърът на Добрич.
+              lat3, lon3, _ = geocode("Някакво непознато място", "", use_network=False)
+              assert (lat3, lon3) == DOBRICH_CENTER, (lat3, lon3)
+
+              # Празно → център.
+              lat4, lon4, _ = geocode("", "", use_network=False)
+              assert (lat4, lon4) == DOBRICH_CENTER
+
+              # Endpoint-ът връща координати за всяко събитие.
+              map_res = client.get("/api/map/events")
+              assert map_res.status_code == 200, map_res.text
+              map_data = map_res.json()
+              assert "items" in map_data and "center" in map_data
+              assert map_data["center"]["lat"] == DOBRICH_CENTER[0]
+              for item in map_data["items"]:
+                  assert "lat" in item and "lon" in item
+                  assert isinstance(item["lat"], float) and isinstance(item["lon"], float)
+                  assert "place_label" in item and "approx" in item
+
+              # Филтър по категория.
+              cat_res = client.get("/api/map/events", params={"category": "Музика"})
+              assert cat_res.status_code == 200
+              for item in cat_res.json()["items"]:
+                  assert item["category"] == "Музика"
+
+              # Страницата /map се сервира.
+              assert client.get("/map").status_code == 200
+
               # --- Facebook настройки (без реален Graph API) ---
               s = client.get("/api/admin/facebook/settings")
               assert s.status_code == 200

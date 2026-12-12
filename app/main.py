@@ -17,6 +17,7 @@ from . import auth, db
 from .dobrich_source import DobrichSourceError, fetch_events
 from .eventim_source import EventimSourceError, fetch_events as fetch_eventim_events
 from .facebook_api import FacebookError, publish_post, verify_token
+from .geocoder import DOBRICH_CENTER, geocode_event
 from .index import EventIndex
 from .models import (
     AuthResponse,
@@ -208,6 +209,63 @@ def list_categories(include_past: bool = False) -> list[CategoryInfo]:
 def get_stats() -> StatsResponse:
     data = index.stats()
     return StatsResponse(source="db", **data)
+
+
+@app.get("/api/map/events")
+def map_events(
+    include_past: bool = False,
+    category: str | None = None,
+    limit: int = Query(default=300, ge=1, le=1000),
+) -> dict:
+    """Събития с координати — за таба с картата.
+
+    Всяко събитие получава `lat`/`lon` от геокодера (речник с известни
+    места в Добрич + Nominatim за останалите). Ако мястото не може да се
+    намери, събитието се слага в центъра на града с флаг `approx: true`,
+    за да не изчезне от картата.
+    """
+    now = datetime.now()
+    items: list[dict] = []
+
+    for event in index.events:
+        if not include_past and (event.end or event.start) < now:
+            continue
+        if category and event.category != category:
+            continue
+
+        lat, lon, label = geocode_event(event)
+        approx = label == "Добрич" and not (event.venue or event.address)
+
+        items.append(
+            {
+                "id": event.id,
+                "title": event.title,
+                "category": event.category,
+                "start": event.start.isoformat(),
+                "end": event.end.isoformat() if event.end else None,
+                "venue": event.venue,
+                "address": event.address,
+                "price": event.price,
+                "organizer": event.organizer,
+                "image_url": event.image_url,
+                "source_url": event.source_url,
+                "tags": event.tags,
+                "lat": lat,
+                "lon": lon,
+                "place_label": label,
+                "approx": approx,
+            }
+        )
+
+        if len(items) >= limit:
+            break
+
+    return {
+        "items": items,
+        "total": len(items),
+        "center": {"lat": DOBRICH_CENTER[0], "lon": DOBRICH_CENTER[1]},
+        "generated_at": now.isoformat(),
+    }
 
 
 # ---------------------------------------------------------------------- #
@@ -1011,6 +1069,12 @@ def serve_admin() -> FileResponse:
 @app.get("/submit", include_in_schema=False)
 def serve_submit() -> FileResponse:
     return _page("submit.html")
+
+
+@app.get("/map", include_in_schema=False)
+def serve_map() -> FileResponse:
+    """Таб с карта на всички събития."""
+    return _page("map.html")
 
 
 @app.get("/event/{event_id}", include_in_schema=False)

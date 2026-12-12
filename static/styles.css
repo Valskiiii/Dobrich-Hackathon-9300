@@ -895,7 +895,14 @@ body {
   /* „Предложи събитие“ е дълъг надпис — на мобилно показваме само иконата. */
   #submitLink { font-size: 0; padding: 0.45rem 0.55rem; }
   #submitLink::before { content: "＋"; font-size: 1rem; line-height: 1; }
+  /* „🗺️ Карта“ също е дълъг — само иконата. */
+  #mapLink { font-size: 0; padding: 0.45rem 0.5rem; }
+  #mapLink::before { content: "🗺️"; font-size: 0.95rem; line-height: 1; }
   #adminLink { padding: 0.45rem 0.55rem; font-size: 0.72rem; }
+  /* Хедърът на мобилно е тесен — свиваме отстъпите, за да няма скрол. */
+  .header-actions { gap: 0.25rem; }
+  .header-actions .btn { padding: 0.45rem 0.5rem; }
+  .user-chip { max-width: 38px; padding: 0.24rem; }
   .hero-stats { grid-template-columns: 1fr 1fr; }
   .stat-card { min-height: 84px; padding: 0.9rem; }
   .stat-value { font-size: 1.55rem; }

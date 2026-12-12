@@ -106,6 +106,16 @@ CREATE TABLE IF NOT EXISTS fb_posts (
     error      TEXT,
     created_at TEXT NOT NULL
 );
+
+-- Кеш за геокодиране (място → координати). Nominatim има лимит
+-- 1 заявка/секунда, затова пазим резултатите, за да не го удряме повторно.
+CREATE TABLE IF NOT EXISTS geo_cache (
+    query      TEXT PRIMARY KEY,
+    lat        REAL NOT NULL,
+    lon        REAL NOT NULL,
+    label      TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
 """
 
 
@@ -593,3 +603,29 @@ def delete_fb_post(event_id: str) -> bool:
     with connect() as conn:
         cur = conn.execute("DELETE FROM fb_posts WHERE event_id = ?", (event_id,))
     return cur.rowcount > 0
+
+
+# ---------------------------------------------------------------------- #
+# Кеш за геокодиране
+# ---------------------------------------------------------------------- #
+def get_geo_cache(query: str) -> dict[str, Any] | None:
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM geo_cache WHERE query = ?", (query,)).fetchone()
+    return dict(row) if row else None
+
+
+def save_geo_cache(query: str, lat: float, lon: float, label: str = "") -> None:
+    with connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO geo_cache (query, lat, lon, label, created_at) VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(query) DO UPDATE SET lat=excluded.lat, lon=excluded.lon, label=excluded.label
+            """,
+            (query, lat, lon, label, datetime.now().isoformat()),
+        )
+
+
+def count_geo_cache() -> int:
+    with connect() as conn:
+        row = conn.execute("SELECT COUNT(*) AS n FROM geo_cache").fetchone()
+    return int(row["n"])
