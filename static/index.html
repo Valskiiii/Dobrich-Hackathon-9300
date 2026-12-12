@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=32" />
+  <link rel="stylesheet" href="/static/styles.css?v=33" />
 </head>
 <body>
   <div class="bg-glow" aria-hidden="true"></div>
@@ -151,6 +151,30 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=30"></script>
+  <!-- MODAL ЗА ВХОД (при „Ще дойда“ без акаунт) -->
+  <div class="modal" id="authPrompt" hidden>
+    <div class="modal-backdrop" data-auth-close></div>
+    <div class="modal-card auth-prompt-card" role="dialog" aria-modal="true"
+         aria-labelledby="authPromptTitle">
+      <button class="modal-close" data-auth-close aria-label="Затвори">✕</button>
+      <div class="modal-body">
+        <div class="auth-prompt-icon">🎟</div>
+        <h2 id="authPromptTitle">Влез, за да потвърдиш</h2>
+        <p class="auth-prompt-text">
+          За да натиснеш <strong>„Ще дойда“</strong>, трябва да имаш акаунт.
+          Така другите виждат колко души наистина смятат да дойдат.
+        </p>
+        <div class="auth-prompt-actions">
+          <a class="btn btn-primary" id="authPromptLogin" href="/login">Вход</a>
+          <a class="btn btn-ghost" id="authPromptRegister" href="/login?mode=register">
+            Създай акаунт
+          </a>
+        </div>
+        <p class="auth-prompt-note">Безплатно е и отнема 20 секунди.</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=33"></script>
 </body>
 </html>

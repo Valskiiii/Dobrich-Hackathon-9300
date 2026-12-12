@@ -267,6 +267,42 @@ jobs:
               assert pe.source_url.endswith("-22429587/")
               assert "eventim" in pe.tags
 
+              # --- „Ще дойда“ (присъствие) ---
+              # Анонимен вижда броя, но не може да натисне.
+              client.post("/api/auth/logout")
+              att = client.get(f"/api/events/{event_id}/attendance")
+              assert att.status_code == 200, att.text
+              assert att.json()["count"] == 0
+              assert att.json()["going"] is False
+              assert att.json()["requires_login"] is True
+              assert client.post(f"/api/events/{event_id}/attendance").status_code == 401
+
+              # Влизаме и натискаме.
+              client.post("/api/auth/login", json={"email": "admin", "password": "admin@123"})
+              att = client.post(f"/api/events/{event_id}/attendance")
+              assert att.status_code == 200, att.text
+              assert att.json()["count"] == 1
+              assert att.json()["going"] is True
+              assert att.json()["requires_login"] is False
+
+              # Повторно натискане отписва.
+              att = client.post(f"/api/events/{event_id}/attendance")
+              assert att.json()["count"] == 0
+              assert att.json()["going"] is False
+
+              # Пак натискаме и проверяваме броя за много събития.
+              client.post(f"/api/events/{event_id}/attendance")
+              counts = client.get(f"/api/attendance/counts?ids={event_id}")
+              assert counts.status_code == 200
+              assert counts.json()["counts"][event_id] == 1
+
+              mine = client.get("/api/attendance/mine")
+              assert mine.status_code == 200
+              assert event_id in mine.json()["event_ids"]
+
+              # Несъществуващо събитие → 404.
+              assert client.get("/api/events/nesushtestvuvashto/attendance").status_code == 404
+
               # --- Карта: геокодер + /api/map/events ---
               from app.geocoder import DOBRICH_CENTER, geocode
 

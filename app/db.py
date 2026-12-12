@@ -116,6 +116,19 @@ CREATE TABLE IF NOT EXISTS geo_cache (
     label      TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL
 );
+
+-- „Ще дойда“ — кой потребител на кое събитие е потвърдил присъствие.
+-- Първичният ключ (event_id, user_id) гарантира, че един акаунт може да
+-- натисне бутона само веднъж за дадено събитие.
+CREATE TABLE IF NOT EXISTS attendance (
+    event_id   TEXT NOT NULL,
+    user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (event_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_attendance_event ON attendance(event_id);
+CREATE INDEX IF NOT EXISTS idx_attendance_user ON attendance(user_id);
 """
 
 
@@ -629,3 +642,94 @@ def count_geo_cache() -> int:
     with connect() as conn:
         row = conn.execute("SELECT COUNT(*) AS n FROM geo_cache").fetchone()
     return int(row["n"])
+
+
+# ---------------------------------------------------------------------- #
+# „Ще дойда“ (присъствие)
+# ---------------------------------------------------------------------- #
+def add_attendance(event_id: str, user_id: str) -> bool:
+    """Отбелязва, че потребителят ще дойде. Връща False, ако вече е отбелязан."""
+    with connect() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO attendance (event_id, user_id, created_at) VALUES (?, ?, ?)
+            ON CONFLICT(event_id, user_id) DO NOTHING
+            """,
+            (event_id, user_id, datetime.now().isoformat()),
+        )
+    return cur.rowcount > 0
+
+
+def remove_attendance(event_id: str, user_id: str) -> bool:
+    """Маха отбелязването. Връща False, ако не е било отбелязано."""
+    with connect() as conn:
+        cur = conn.execute(
+            "DELETE FROM attendance WHERE event_id = ? AND user_id = ?",
+            (event_id, user_id),
+        )
+    return cur.rowcount > 0
+
+
+def has_attendance(event_id: str, user_id: str) -> bool:
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM attendance WHERE event_id = ? AND user_id = ?",
+            (event_id, user_id),
+        ).fetchone()
+    return row is not None
+
+
+def count_attendance(event_id: str) -> int:
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) AS n FROM attendance WHERE event_id = ?", (event_id,)
+        ).fetchone()
+    return int(row["n"])
+
+
+def attendance_counts(event_ids: list[str] | None = None) -> dict[str, int]:
+    """Брой „Ще дойда“ за много събития наведнъж (за списъци)."""
+    query = "SELECT event_id, COUNT(*) AS n FROM attendance"
+    params: list[Any] = []
+    if event_ids:
+        placeholders = ",".join("?" * len(event_ids))
+        query += f" WHERE event_id IN ({placeholders})"
+        params = list(event_ids)
+    query += " GROUP BY event_id"
+
+    with connect() as conn:
+        rows = conn.execute(query, params).fetchall()
+    return {row["event_id"]: int(row["n"]) for row in rows}
+
+
+def list_attendance_users(event_id: str, *, limit: int = 50) -> list[dict[str, Any]]:
+    """Кои потребители ще дойдат (имейл + дата на отбелязване)."""
+    with connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT u.email, a.created_at
+            FROM attendance a
+            JOIN users u ON u.id = a.user_id
+            WHERE a.event_id = ?
+            ORDER BY a.created_at
+            LIMIT ?
+            """,
+            (event_id, limit),
+        ).fetchall()
+    return [{"email": r["email"], "created_at": r["created_at"]} for r in rows]
+
+
+def user_attendance(user_id: str) -> list[str]:
+    """ID-тата на събитията, за които потребителят е натиснал „Ще дойда“."""
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT event_id FROM attendance WHERE user_id = ?", (user_id,)
+        ).fetchall()
+    return [r["event_id"] for r in rows]
+
+
+def delete_attendance_for_event(event_id: str) -> int:
+    """Изчиства отбелязванията при изтриване на събитие."""
+    with connect() as conn:
+        cur = conn.execute("DELETE FROM attendance WHERE event_id = ?", (event_id,))
+    return cur.rowcount

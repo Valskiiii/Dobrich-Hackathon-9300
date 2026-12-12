@@ -138,10 +138,134 @@ function render(ev) {
       </div>
     </article>
   `;
+
+  initAttendance(ev.id);
+}
+
+/* ------------------------------ „Ще дойда“ ------------------------------ */
+
+let currentUser = null;
+
+async function loadUser() {
+  try {
+    const res = await fetch("/api/auth/me");
+    if (res.ok) currentUser = (await res.json()).user;
+  } catch {
+    /* анонимен */
+  }
+}
+
+function peopleText(data) {
+  if (!data.count) return "";
+  const names = (data.recent || []).slice(0, 3);
+  const more = data.count - names.length;
+  if (!names.length) {
+    return data.count === 1 ? "1 човек ще дойде" : `${data.count} души ще дойдат`;
+  }
+  let text = names.join(", ");
+  if (more > 0) text += ` и още ${more}`;
+  text += data.count === 1 ? " ще дойде" : " ще дойдат";
+  return text;
+}
+
+async function initAttendance(eventId) {
+  const actions = document.querySelector(".event-page .modal-actions");
+  if (!actions) return;
+
+  const box = document.createElement("div");
+  box.className = "attend-box";
+  box.innerHTML = `
+    <button class="attend-btn" data-attend-btn type="button" aria-pressed="false">
+      <span class="attend-icon">🎟</span>
+      <span class="attend-label">Ще дойда</span>
+    </button>
+    <p class="attend-people" data-attend-people hidden></p>
+  `;
+  actions.parentNode.insertBefore(box, actions);
+
+  const btn = box.querySelector("[data-attend-btn]");
+  const peopleEl = box.querySelector("[data-attend-people]");
+
+  const paint = (data) => {
+    btn.classList.toggle("is-going", data.going);
+    btn.setAttribute("aria-pressed", String(data.going));
+    btn.querySelector(".attend-icon").textContent = data.going ? "✓" : "🎟";
+
+    let countEl = btn.querySelector(".attend-count");
+    if (data.count > 0) {
+      if (!countEl) {
+        countEl = document.createElement("span");
+        countEl.className = "attend-count";
+        btn.appendChild(countEl);
+      }
+      countEl.textContent = data.count;
+    } else if (countEl) {
+      countEl.remove();
+    }
+
+    const text = peopleText(data);
+    peopleEl.textContent = text;
+    peopleEl.hidden = !text;
+  };
+
+  try {
+    const res = await fetch(`/api/events/${encodeURIComponent(eventId)}/attendance`);
+    if (res.ok) paint(await res.json());
+  } catch {
+    /* тихо */
+  }
+
+  btn.addEventListener("click", async () => {
+    if (!currentUser) {
+      openAuthPrompt(eventId);
+      return;
+    }
+
+    btn.disabled = true;
+    try {
+      const res = await fetch(`/api/events/${encodeURIComponent(eventId)}/attendance`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
+      if (res.status === 401) {
+        currentUser = null;
+        openAuthPrompt(eventId);
+        return;
+      }
+      if (!res.ok) throw new Error("Грешка при запис");
+      paint(await res.json());
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
+
+function openAuthPrompt(eventId) {
+  const next = encodeURIComponent(`/event/${eventId}`);
+  el("authPrompt").hidden = false;
+  document.body.style.overflow = "hidden";
+  el("authPromptLogin").href = `/login?next=${next}`;
+  el("authPromptRegister").href = `/login?mode=register&next=${next}`;
+}
+
+function closeAuthPrompt() {
+  el("authPrompt").hidden = true;
+  document.body.style.overflow = "";
 }
 
 async function init() {
   const id = location.pathname.split("/").filter(Boolean).pop();
+
+  el("authPrompt").addEventListener("click", (e) => {
+    if (e.target.hasAttribute("data-auth-close")) closeAuthPrompt();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !el("authPrompt").hidden) closeAuthPrompt();
+  });
+
+  await loadUser();
 
   try {
     const res = await fetch(`/api/events/${encodeURIComponent(id)}`);

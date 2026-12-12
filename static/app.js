@@ -256,6 +256,11 @@ function eventCard(ev) {
       <span class="price ${free ? "" : "paid"}">${escapeHtml(priceLabel(ev))}</span>
       <div class="tags">${(ev.tags || []).slice(0, 2).map((t) => `<span class="tag">#${escapeHtml(t)}</span>`).join("")}</div>
     </div>
+    <div class="card-attend" data-card-attend="${escapeHtml(ev.id)}" hidden>
+      <span class="card-attend-icon">🎟</span>
+      <span class="card-attend-n" data-card-attend-n></span>
+      <span class="card-attend-label">ще дойдат</span>
+    </div>
   `;
 
   const open = () => openModal(ev);
@@ -282,6 +287,30 @@ function renderEvents({ append = false, newItems = [] } = {}) {
 
   el("emptyState").hidden = state.items.length > 0;
   el("loadMoreBtn").hidden = state.items.length >= state.total;
+
+  loadAttendanceCounts(newItems.map((e) => e.id));
+}
+
+/** Показва „N ще дойдат“ на картите (един бърз запрос за всички). */
+async function loadAttendanceCounts(ids) {
+  const wanted = (ids || []).filter(Boolean);
+  if (!wanted.length) return;
+
+  try {
+    const res = await fetch(`/api/attendance/counts?ids=${encodeURIComponent(wanted.join(","))}`);
+    if (!res.ok) return;
+    const { counts } = await res.json();
+
+    for (const [eventId, n] of Object.entries(counts || {})) {
+      if (!n) continue;
+      const box = document.querySelector(`[data-card-attend="${CSS.escape(eventId)}"]`);
+      if (!box) continue;
+      box.querySelector("[data-card-attend-n]").textContent = n;
+      box.hidden = false;
+    }
+  } catch {
+    /* тихо — броят не е критичен */
+  }
 }
 
 function renderMeta() {
@@ -445,6 +474,142 @@ function openModal(ev) {
   el("modalBody").querySelectorAll("[data-close]").forEach((b) =>
     b.addEventListener("click", closeModal)
   );
+
+  // „Ще дойда“ — зареждаме състоянието и закачаме бутона.
+  initAttendance(ev.id);
+}
+
+/* ------------------------------ „Ще дойда“ ------------------------------ */
+
+/** Рендира бутона „Ще дойда“ с броя и имената на потвърдилите. */
+function attendanceHtml(data) {
+  const n = data.count;
+  const going = data.going;
+
+  let people = "";
+  if (n > 0) {
+    const names = (data.recent || []).slice(0, 3);
+    const more = n - names.length;
+    if (names.length) {
+      people = names.join(", ");
+      if (more > 0) people += ` и още ${more}`;
+      people += n === 1 ? " ще дойде" : " ще дойдат";
+    } else {
+      people = n === 1 ? "1 човек ще дойде" : `${n} души ще дойдат`;
+    }
+  }
+
+  return `
+    <div class="attend-box" data-attend-box>
+      <button class="attend-btn ${going ? "is-going" : ""}" data-attend-btn type="button"
+              aria-pressed="${going}">
+        <span class="attend-icon">${going ? "✓" : "🎟"}</span>
+        <span class="attend-label">${going ? "Ще дойда" : "Ще дойда"}</span>
+        ${n > 0 ? `<span class="attend-count">${n}</span>` : ""}
+      </button>
+      <p class="attend-people" data-attend-people ${people ? "" : "hidden"}>${escapeHtml(people)}</p>
+    </div>
+  `;
+}
+
+/** Вмъква бутона в модала и закача събитията. */
+async function initAttendance(eventId) {
+  const actions = el("modalBody").querySelector(".modal-actions");
+  if (!actions) return;
+
+  // Поставяме блока преди действията.
+  const holder = document.createElement("div");
+  holder.innerHTML = attendanceHtml({ count: 0, going: false, recent: [] });
+  const box = holder.firstElementChild;
+  actions.parentNode.insertBefore(box, actions);
+
+  const btn = box.querySelector("[data-attend-btn]");
+  const peopleEl = box.querySelector("[data-attend-people]");
+
+  const paint = (data) => {
+    btn.classList.toggle("is-going", data.going);
+    btn.setAttribute("aria-pressed", String(data.going));
+    btn.querySelector(".attend-icon").textContent = data.going ? "✓" : "🎟";
+
+    let countEl = btn.querySelector(".attend-count");
+    if (data.count > 0) {
+      if (!countEl) {
+        countEl = document.createElement("span");
+        countEl.className = "attend-count";
+        btn.appendChild(countEl);
+      }
+      countEl.textContent = data.count;
+    } else if (countEl) {
+      countEl.remove();
+    }
+
+    const names = (data.recent || []).slice(0, 3);
+    const more = data.count - names.length;
+    let text = "";
+    if (data.count > 0) {
+      if (names.length) {
+        text = names.join(", ");
+        if (more > 0) text += ` и още ${more}`;
+        text += data.count === 1 ? " ще дойде" : " ще дойдат";
+      } else {
+        text = data.count === 1 ? "1 човек ще дойде" : `${data.count} души ще дойдат`;
+      }
+    }
+    peopleEl.textContent = text;
+    peopleEl.hidden = !text;
+  };
+
+  // Първоначално зареждане (публично — работи и без вход).
+  try {
+    const res = await fetch(`/api/events/${encodeURIComponent(eventId)}/attendance`);
+    if (res.ok) paint(await res.json());
+  } catch {
+    /* тихо — бутонът пак работи */
+  }
+
+  btn.addEventListener("click", async () => {
+    // Без вход → показваме прозореца за регистрация/вход.
+    if (!state.me) {
+      openAuthPrompt(eventId);
+      return;
+    }
+
+    btn.disabled = true;
+    try {
+      const res = await fetch(`/api/events/${encodeURIComponent(eventId)}/attendance`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
+
+      if (res.status === 401) {
+        state.me = null;
+        openAuthPrompt(eventId);
+        return;
+      }
+      if (!res.ok) throw new Error("Грешка при запис");
+
+      paint(await res.json());
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
+
+/** Прозорец „Влез, за да потвърдиш“ — с бутони за вход и регистрация. */
+function openAuthPrompt(eventId) {
+  const next = encodeURIComponent(`/?attend=${eventId}`);
+  el("authPrompt").hidden = false;
+  document.body.style.overflow = "hidden";
+
+  el("authPromptLogin").href = `/login?next=${next}`;
+  el("authPromptRegister").href = `/login?mode=register&next=${next}`;
+}
+
+function closeAuthPrompt() {
+  el("authPrompt").hidden = true;
+  document.body.style.overflow = el("eventModal").hidden ? "" : "hidden";
 }
 
 function closeModal() {
@@ -504,8 +669,13 @@ function init() {
   el("eventModal").addEventListener("click", (e) => {
     if (e.target.hasAttribute("data-close")) closeModal();
   });
+  el("authPrompt").addEventListener("click", (e) => {
+    if (e.target.hasAttribute("data-auth-close")) closeAuthPrompt();
+  });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !el("eventModal").hidden) closeModal();
+    if (e.key !== "Escape") return;
+    if (!el("authPrompt").hidden) closeAuthPrompt();
+    else if (!el("eventModal").hidden) closeModal();
   });
 
   initAuth();
@@ -531,6 +701,9 @@ async function initAuth() {
   } catch {
     /* офлайн */
   }
+
+  // Пазим текущия потребител — ползва се от „Ще дойда“.
+  state.me = me;
 
   if (!me) {
     loginLink.hidden = false;

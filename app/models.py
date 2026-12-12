@@ -190,6 +190,25 @@ class FacebookPublishResult(BaseModel):
 
 
 # ---------------------------------------------------------------------- #
+# „Ще дойда“ (присъствие)
+# ---------------------------------------------------------------------- #
+class AttendanceOut(BaseModel):
+    """Състояние на бутона „Ще дойда“ за едно събитие."""
+
+    event_id: str
+    count: int = 0
+    going: bool = False
+    # Изисква ли се вход, за да се натисне (True, когато няма сесия).
+    requires_login: bool = False
+    # Първите няколко имейла — за показване „Иван, Мария и още 3-ма“.
+    recent: list[str] = Field(default_factory=list)
+
+
+class AttendanceListOut(BaseModel):
+    items: list[AttendanceOut] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------------- #
 # Импорт от Facebook пост
 # ---------------------------------------------------------------------- #
 class ParsePostRequest(BaseModel):

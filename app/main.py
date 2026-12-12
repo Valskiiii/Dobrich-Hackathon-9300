@@ -20,6 +20,7 @@ from .facebook_api import FacebookError, publish_post, verify_token
 from .geocoder import DOBRICH_CENTER, geocode_event
 from .index import EventIndex
 from .models import (
+    AttendanceOut,
     AuthResponse,
     CategoryInfo,
     Event,
@@ -321,6 +322,79 @@ def auth_logout(request: Request, response: Response) -> dict:
         db.delete_session(token)
     auth.clear_session_cookie(response)
     return {"status": "logged_out"}
+
+
+# ---------------------------------------------------------------------- #
+# „Ще дойда“ (присъствие)
+# ---------------------------------------------------------------------- #
+def _attendance_out(event_id: str, user: dict | None) -> AttendanceOut:
+    """Състояние на бутона за едно събитие."""
+    count = db.count_attendance(event_id)
+    going = bool(user) and db.has_attendance(event_id, user["id"])
+
+    # Показваме първите 3 имейла (само локалната част преди @).
+    recent = [
+        row["email"].split("@")[0]
+        for row in db.list_attendance_users(event_id, limit=3)
+    ]
+
+    return AttendanceOut(
+        event_id=event_id,
+        count=count,
+        going=going,
+        requires_login=user is None,
+        recent=recent,
+    )
+
+
+@app.get("/api/events/{event_id}/attendance", response_model=AttendanceOut)
+def get_attendance(event_id: str, request: Request) -> AttendanceOut:
+    """Колко акаунта са натиснали „Ще дойда“ и дали текущият го е натиснал.
+
+    Не изисква вход — броят е публичен. `going` е False за анонимни,
+    а `requires_login` подсказва на фронтенда да покани за вход.
+    """
+    if not db.get_event(event_id):
+        raise HTTPException(status_code=404, detail="Събитието не е намерено")
+    return _attendance_out(event_id, auth.current_user(request))
+
+
+@app.post("/api/events/{event_id}/attendance", response_model=AttendanceOut)
+def toggle_attendance(
+    event_id: str, request: Request, user: dict = Depends(auth.require_user)
+) -> AttendanceOut:
+    """Превключва „Ще дойда“ за текущия потребител.
+
+    Изисква вход — без сесия връща 401, за да покаже фронтендът
+    прозореца за регистрация/вход.
+    """
+    if not db.get_event(event_id):
+        raise HTTPException(status_code=404, detail="Събитието не е намерено")
+
+    if db.has_attendance(event_id, user["id"]):
+        db.remove_attendance(event_id, user["id"])
+    else:
+        db.add_attendance(event_id, user["id"])
+
+    return _attendance_out(event_id, user)
+
+
+@app.get("/api/attendance/mine")
+def my_attendance(user: dict = Depends(auth.require_user)) -> dict:
+    """ID-тата на събитията, за които текущият потребител е натиснал „Ще дойда“."""
+    return {"event_ids": db.user_attendance(user["id"])}
+
+
+@app.get("/api/attendance/counts")
+def attendance_counts(ids: str = Query(default="", max_length=4000)) -> dict:
+    """Брой „Ще дойда“ за няколко събития наведнъж (за списъка с карти).
+
+    `ids` е списък, разделен със запетая.
+    """
+    event_ids = [i.strip() for i in ids.split(",") if i.strip()][:200]
+    if not event_ids:
+        return {"counts": {}}
+    return {"counts": db.attendance_counts(event_ids)}
 
 
 # ---------------------------------------------------------------------- #
@@ -942,6 +1016,7 @@ def admin_update_event(
 def admin_delete_event(event_id: str, _: dict = Depends(auth.require_admin)) -> dict:
     if not db.delete_event(event_id):
         raise HTTPException(status_code=404, detail="Събитието не е намерено")
+    db.delete_attendance_for_event(event_id)
     _load_index()
     return {"status": "deleted", "id": event_id}
 
