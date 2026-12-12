@@ -747,6 +747,11 @@ jobs:
               assert abs(k_lat - 43.568659276540174) < 1e-9
               assert abs(k_lon - 27.84747841337525) < 1e-9
 
+              # Всяка прожекция е с фиксирана цена (сайтът не дава цени).
+              from app.kino_source import PRICE as _KINO_PRICE
+
+              assert _KINO_PRICE == "8.50 €", _KINO_PRICE
+
               # Страницата /cinema се сервира.
               assert client.get("/cinema").status_code == 200
 

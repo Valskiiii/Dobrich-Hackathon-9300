@@ -62,6 +62,9 @@ HEADERS = {
 VENUE = "Кино Арена DS Park Добрич"
 ADDRESS = "бул. „Добруджа“ 4, Ритейл Парк DS PARK, ет. 1, Добрич"
 ORGANIZER = "Кино Арена"
+# Единна цена за всички прожекции. Сайтът не дава цени в програмата,
+# затова слагаме фиксирана стойност — така събитията не излизат „Безплатно“.
+PRICE = "8.50 €"
 # Координатите са от официалния линк „Виж ни на картата“ на сайта.
 LAT = 43.568659276540174
 LON = 27.84747841337525
@@ -316,7 +319,7 @@ def fetch_events(
                         end=None,
                         venue=VENUE,
                         address=ADDRESS,
-                        price=None,
+                        price=PRICE,
                         organizer=ORGANIZER,
                         source_url=item["booking_url"] or item["movie_url"] or MOVIES_URL,
                         image_url=item["image"] or None,
