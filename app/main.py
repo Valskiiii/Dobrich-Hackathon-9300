@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import auth, db
 from .dobrich_source import DobrichSourceError, fetch_events
+from .drama_source import DramaSourceError, fetch_events as fetch_drama_events
 from .eventim_source import EventimSourceError, fetch_events as fetch_eventim_events
 from .facebook_api import FacebookError, publish_post, verify_token
 from .geocoder import DOBRICH_CENTER, geocode_event
@@ -107,6 +108,12 @@ def _startup() -> None:
                 db.save_event(event)
         except Exception as exc:  # noqa: BLE001
             print(f"[startup] ycd.bg се провали: {exc}")
+
+        try:
+            for event in fetch_drama_events(limit=100):
+                db.save_event(event)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[startup] dramadobrich.com се провали: {exc}")
     _bootstrap_admin()
     _ensure_default_admin()
     _load_index()
@@ -1250,6 +1257,8 @@ def admin_scrape(
       градската страница за Добрич.
     - **ycd.bg** — Младежки център – Добрич; WordPress REST API, датите се
       извличат от заглавието/текста на публикациите.
+    - **dramadobrich.com** — Драматичен театър „Йордан Йовков“; програмата
+      е HTML таблица, взимат се само спектаклите в Добрич (без турнетата).
 
     Събитията се разпознават по стабилен id, така че повторното изтегляне
     обновява съществуващите вместо да създава дубликати. Ако един източник
@@ -1274,6 +1283,11 @@ def admin_scrape(
         fetched.extend(fetch_ycd_events(limit=options.limit))
     except YcdSourceError as exc:
         errors.append(f"ycd.bg: {exc}")
+
+    try:
+        fetched.extend(fetch_drama_events(limit=options.limit))
+    except DramaSourceError as exc:
+        errors.append(f"dramadobrich.com: {exc}")
 
     if not fetched and errors:
         raise HTTPException(status_code=502, detail="; ".join(errors))

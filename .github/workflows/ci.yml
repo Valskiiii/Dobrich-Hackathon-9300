@@ -593,5 +593,79 @@ jobs:
                   == 401
               )
 
+              # --- dramadobrich.com парсер (офлайн, с фиктивна таблица) ---
+              from app.drama_source import (
+                  _clean_title as _drama_title,
+                  _infer_year,
+                  _parse_rows,
+                  _posters,
+                )
+
+              # Заглавията се чистят от български кавички и линкове.
+              assert _drama_title("„Тримата мускетари“") == "Тримата мускетари"
+              assert _drama_title('<a href="/x/">„Боряна“</a>') == "Боряна"
+
+              # Годината се извежда от датата на обновяване на страницата.
+              assert _infer_year(11, _dt(2026, 11, 25), _dt(2026, 12, 12)) == 2026
+              assert _infer_year(1, _dt(2026, 12, 28), _dt(2026, 12, 12)) == 2027
+              assert _infer_year(12, _dt(2026, 12, 1), _dt(2026, 12, 12)) == 2026
+
+              fake_program = """
+              <table class="wp-block-table">
+              <thead>
+              <tr><th>Дата</th><th>Час</th><th>Спектакъл</th><th>Място</th><th>Статус</th></tr>
+              </thead>
+              <tbody>
+              <tr>
+              <td>2.11.</td><td>&#8211;</td><td>„Хитър Петър“</td>
+              <td>гр. Тутракан</td><td>Турне</td>
+              </tr>
+              <tr>
+              <td>4.11.</td><td>19:00 ч.</td><td><a href="/x/">„Тримата мускетари“</a></td>
+              <td>Голяма сцена</td><td>Наша сцена</td>
+              </tr>
+              <tr>
+              <td>12.11.</td><td>&#8211;</td><td>„Аладин“</td>
+              <td>Голяма сцена</td><td>Гостува</td>
+              </tr>
+              <tr>
+              <td>25.11.</td><td>18:30 ч.</td><td>„Присмехулници“</td>
+              <td>Камерна сцена</td><td>Наша сцена</td>
+              </tr>
+              </tbody>
+              </table>
+              """
+
+              drama_rows = _parse_rows(
+                  fake_program, modified=_dt(2026, 11, 25), now=_dt(2026, 12, 12)
+              )
+              # Турнето (Тутракан) се пропуска — приложението е за Добрич.
+              assert len(drama_rows) == 3, [r["title"] for r in drama_rows]
+              assert [r["title"] for r in drama_rows] == [
+                  "Тримата мускетари",
+                  "Аладин",
+                  "Присмехулници",
+              ]
+              assert drama_rows[0]["start"] == _dt(2026, 11, 4, 19, 0)
+              # Липсващ час → 19:00 по подразбиране.
+              assert drama_rows[1]["start"] == _dt(2026, 11, 12, 19, 0)
+              assert drama_rows[2]["start"] == _dt(2026, 11, 25, 18, 30)
+              assert drama_rows[0]["stage"] == "Голяма сцена"
+              assert not any("Тутракан" in r["stage"] for r in drama_rows)
+
+              # Постерите се взимат от карусела на началната страница.
+              fake_home = """
+              <figure><a href="/p/"><img src="/wp-content/uploads/a.jpg" alt=""></a>
+              <figcaption><a href="/p/">Боряна</a></figcaption></figure>
+              <figure><a href="/p/"><img src="https://www.dramadobrich.com/b.jpg" alt=""></a>
+              <figcaption>Тримата мускетари</figcaption></figure>
+              """
+              drama_posters = _posters(fake_home)
+              assert (
+                  drama_posters["боряна"]
+                  == "https://www.dramadobrich.com/wp-content/uploads/a.jpg"
+              )
+              assert drama_posters["тримата мускетари"] == "https://www.dramadobrich.com/b.jpg"
+
               print("OK: auth + тикети + пакетен импорт + Facebook работят")
           PY

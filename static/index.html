@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=38" />
+  <link rel="stylesheet" href="/static/styles.css?v=39" />
 </head>
 <body>
   <div class="bg-glow" aria-hidden="true"></div>
@@ -28,7 +28,7 @@
                   aria-haspopup="true" aria-expanded="false"
                   title="Виж откъде идват събитията">
             <span class="dot"></span>
-            <span class="badge-text">3 източника</span>
+            <span class="badge-text">4 източника</span>
             <span class="badge-caret" aria-hidden="true">▾</span>
           </button>
           <div class="source-dropdown" id="sourceDropdown" hidden>
@@ -56,6 +56,14 @@
                 <small>Младежки център – Добрич</small>
               </span>
               <span class="source-count" data-source-count="ycd">—</span>
+            </a>
+            <a class="source-item" href="https://www.dramadobrich.com/" target="_blank" rel="noopener">
+              <span class="source-dot" style="--c:#fbbf24"></span>
+              <span class="source-body">
+                <strong>dramadobrich.com</strong>
+                <small>Драматичен театър „Йордан Йовков“</small>
+              </span>
+              <span class="source-count" data-source-count="drama">—</span>
             </a>
             <p class="source-foot" id="sourceFoot">Общо 0 събития</p>
           </div>
@@ -169,7 +177,7 @@
   <footer class="site-footer">
     <div class="container footer-inner">
       <p>
-        <strong>Dobrich Pulse</strong> · данни от visit.dobrich.bg, eventim.bg и ycd.bg.
+        <strong>Dobrich Pulse</strong> · данни от visit.dobrich.bg, eventim.bg, ycd.bg и dramadobrich.com.
         Реалното извличане от Facebook групи ще бъде добавено скоро.
       </p>
       <p class="footer-meta" id="footerMeta"></p>
@@ -209,6 +217,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=37"></script>
+  <script src="/static/app.js?v=39"></script>
 </body>
 </html>
