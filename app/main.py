@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import auth, db
 from .dobrich_source import DobrichSourceError, fetch_events
+from .eventim_source import EventimSourceError, fetch_events as fetch_eventim_events
 from .facebook_api import FacebookError, publish_post, verify_token
 from .index import EventIndex
 from .models import (
@@ -70,7 +71,7 @@ def _startup() -> None:
     db.init_db()
     db.purge_expired_sessions()
     if db.count_events() == 0 and os.environ.get("AUTO_SCRAPE", "1") != "0":
-        # Празна база — изтегляме реалните събития от visit.dobrich.bg.
+        # Празна база — изтегляме реалните събития от външните източници.
         # Всяка грешка тук е некритична: приложението стартира и без данни,
         # а админът може да ги изтегли после от /admin → Импорт.
         # AUTO_SCRAPE=0 изключва това (ползва се в CI тестовете).
@@ -78,7 +79,13 @@ def _startup() -> None:
             for event in fetch_events(limit=100):
                 db.save_event(event)
         except Exception as exc:  # noqa: BLE001 — стартирането не бива да пада
-            print(f"[startup] изтеглянето от visit.dobrich.bg се провали: {exc}")
+            print(f"[startup] visit.dobrich.bg се провали: {exc}")
+
+        try:
+            for event in fetch_eventim_events(limit=100):
+                db.save_event(event)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[startup] eventim.bg се провали: {exc}")
     _bootstrap_admin()
     _ensure_default_admin()
     _load_index()
@@ -892,28 +899,42 @@ def admin_reindex(_: dict = Depends(auth.require_admin)) -> dict:
 
 
 # ---------------------------------------------------------------------- #
-# Скрейп от visit.dobrich.bg (админ)
+# Скрейп от външни източници (админ)
 # ---------------------------------------------------------------------- #
 @app.post("/api/admin/scrape", response_model=ScrapeResult)
 def admin_scrape(
     payload: ScrapeRequest | None = None,
     _: dict = Depends(auth.require_admin),
 ) -> ScrapeResult:
-    """Изтегля предстоящите събития от visit.dobrich.bg и ги запазва.
+    """Изтегля предстоящите събития от всички източници и ги запазва.
 
-    Сайтът е WordPress с плъгина The Events Calendar, който има публичен
-    REST API — данните са структурирани, така че няма HTML парсване.
+    Източници:
+    - **visit.dobrich.bg** — WordPress + The Events Calendar REST API
+      (структурирани данни, без HTML парсване).
+    - **eventim.bg** — официален билетен портал; парсва се HTML-ът на
+      градската страница за Добрич.
 
-    Събитията се разпознават по стабилен id (`vd-<wp_id>`), така че
-    повторното изтегляне обновява съществуващите вместо да създава
-    дубликати.
+    Събитията се разпознават по стабилен id, така че повторното изтегляне
+    обновява съществуващите вместо да създава дубликати. Ако един източник
+    се провали, другият пак се обработва.
     """
     options = payload or ScrapeRequest()
 
+    fetched: list[Event] = []
+    errors: list[str] = []
+
     try:
-        fetched = fetch_events(limit=options.limit)
+        fetched.extend(fetch_events(limit=options.limit))
     except DobrichSourceError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        errors.append(f"visit.dobrich.bg: {exc}")
+
+    try:
+        fetched.extend(fetch_eventim_events(limit=options.limit))
+    except EventimSourceError as exc:
+        errors.append(f"eventim.bg: {exc}")
+
+    if not fetched and errors:
+        raise HTTPException(status_code=502, detail="; ".join(errors))
 
     created = updated = 0
     for event in fetched:

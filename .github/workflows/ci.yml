@@ -220,6 +220,53 @@ jobs:
               assert fb_data["page"].startswith("https://www.facebook.com/")
               assert fb_data["auto"] is False, "без токен не бива да е авто"
 
+              # --- Eventim парсер (офлайн, с фиктивен HTML) ---
+              from app.eventim_source import _parse_page, _venue_from_url
+
+              assert _venue_from_url(
+                  "https://www.eventim.bg/event/test-органова-зала-добрич-22429587/"
+              ) == "Органова зала"
+              assert _venue_from_url(
+                  "https://www.eventim.bg/event/test-концертна-зала-добрич-22389178/"
+              ) == "Концертна зала"
+              assert _venue_from_url("https://www.eventim.bg/event/bez-mqsto-123456/") == ""
+
+              fake_html = """
+              <product-listing>
+                <product-group-item>
+                  <div class="listing-item">
+                    <div class="listing-image-wrapper">
+                      <img class="listing-image" data-src="https://cdn.test/poster.jpg">
+                    </div>
+                    <div class="event-listing-city"><span>Тестова серия</span></div>
+                  </div>
+                  <div class="nested-products">
+                    <product-item>
+                      <div class="listing-subheadline">
+                        <span><span>Добрич</span>, пт. 29.01.2027, 18:30</span>
+                      </div>
+                      <div class="listing-subheadline">
+                        <span>Тестово събитие</span>
+                      </div>
+                      <a href="/event/testovo-subitie-organova-zala-dobrich-22429587/">Билети</a>
+                    </product-item>
+                  </div>
+                </product-group-item>
+              </product-listing>
+              """
+
+              parsed_ev = _parse_page(fake_html)
+              assert len(parsed_ev) == 1, f"очакваме 1 събитие, получихме {len(parsed_ev)}"
+              pe = parsed_ev[0]
+              assert pe.title == "Тестово събитие"
+              assert pe.start.year == 2027 and pe.start.month == 1 and pe.start.day == 29
+              assert pe.start.hour == 18 and pe.start.minute == 30
+              assert pe.venue == "Органова зала"
+              assert pe.address == "Добрич"
+              assert pe.image_url == "https://cdn.test/poster.jpg"
+              assert pe.source_url.endswith("-22429587/")
+              assert "eventim" in pe.tags
+
               # --- Facebook настройки (без реален Graph API) ---
               s = client.get("/api/admin/facebook/settings")
               assert s.status_code == 200

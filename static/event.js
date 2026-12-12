@@ -37,6 +37,25 @@ function mapQuery(ev) {
   return /добрич/i.test(q) ? q : `${q}, Добрич`;
 }
 
+/** Идва ли събитието от eventim.bg? */
+function isEventim(ev) {
+  return /eventim\.bg/i.test(ev.source_url || "");
+}
+
+/** Цена за показване. Eventim събитията винаги са с билети. */
+function priceLabel(ev) {
+  if (ev.price) return ev.price;
+  if (isEventim(ev)) return "Виж цената";
+  return "Безплатно";
+}
+
+/** Текст на бутона към оригиналната публикация. */
+function sourceLabel(ev) {
+  if (isEventim(ev)) return "Купи билети";
+  if (/visit\.dobrich\.bg/i.test(ev.source_url || "")) return "Оригинална публикация";
+  return "Отвори в Facebook";
+}
+
 function setMeta(ev) {
   const title = `${ev.title} · Dobrich Pulse`;
   document.title = title;
@@ -78,7 +97,7 @@ function render(ev) {
         </div>
         <div class="fact">
           <div class="fact-label">Цена</div>
-          <div class="fact-value">${escapeHtml(ev.price || "Безплатно")}</div>
+          <div class="fact-value">${escapeHtml(priceLabel(ev))}</div>
         </div>
         <div class="fact">
           <div class="fact-label">Място</div>
@@ -115,7 +134,7 @@ function render(ev) {
 
       <div class="modal-actions">
         <a class="btn btn-primary" href="/">Виж всички събития</a>
-        ${ev.source_url ? `<a class="btn btn-ghost" href="${escapeHtml(ev.source_url)}" target="_blank" rel="noopener">Оригинална публикация</a>` : ""}
+        ${ev.source_url ? `<a class="btn btn-ghost" href="${escapeHtml(ev.source_url)}" target="_blank" rel="noopener">${escapeHtml(sourceLabel(ev))}</a>` : ""}
       </div>
     </article>
   `;

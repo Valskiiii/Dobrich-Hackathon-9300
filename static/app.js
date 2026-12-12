@@ -65,6 +65,12 @@ function isFree(price) {
   return p.includes("безплат") || p === "free" || p === "0";
 }
 
+/** Безплатно ли е събитието (като отчита, че eventim винаги е с билети)? */
+function isFreeEvent(ev) {
+  if (isEventim(ev) && !ev.price) return false;
+  return isFree(ev.price);
+}
+
 function escapeHtml(str) {
   return String(str ?? "")
     .replace(/&/g, "&amp;")
@@ -219,7 +225,7 @@ function iconSvg(name) {
 function eventCard(ev) {
   const start = parseDate(ev.start);
   const rel = relativeDay(start);
-  const free = isFree(ev.price);
+  const free = isFreeEvent(ev);
 
   const card = document.createElement("article");
   card.className = "card";
@@ -247,7 +253,7 @@ function eventCard(ev) {
       <div class="meta-row">${iconSvg("pin")}<span>${escapeHtml(ev.venue || ev.address || "Добрич")}</span></div>
     </div>
     <div class="card-foot">
-      <span class="price ${free ? "" : "paid"}">${escapeHtml(ev.price || "Безплатно")}</span>
+      <span class="price ${free ? "" : "paid"}">${escapeHtml(priceLabel(ev))}</span>
       <div class="tags">${(ev.tags || []).slice(0, 2).map((t) => `<span class="tag">#${escapeHtml(t)}</span>`).join("")}</div>
     </div>
   `;
@@ -315,6 +321,25 @@ function hasExactPlace(ev) {
   return Boolean((ev.venue || "").trim() || (ev.address || "").trim());
 }
 
+/** Цена за показване. Eventim събитията винаги са с билети. */
+function priceLabel(ev) {
+  if (ev.price) return ev.price;
+  if (isEventim(ev)) return "Виж цената";
+  return "Безплатно";
+}
+
+/** Идва ли събитието от eventim.bg? */
+function isEventim(ev) {
+  return /eventim\.bg/i.test(ev.source_url || "");
+}
+
+/** Текст на бутона към оригиналната публикация. */
+function sourceLabel(ev) {
+  if (isEventim(ev)) return "Купи билети";
+  if (/visit\.dobrich\.bg/i.test(ev.source_url || "")) return "Оригинална публикация";
+  return "Отвори в Facebook";
+}
+
 /** Линк към Google Maps (търсене по име на място). */
 function mapLink(ev) {
   const q = mapQuery(ev);
@@ -330,7 +355,7 @@ function mapEmbed(ev) {
 function openModal(ev) {
   const start = parseDate(ev.start);
   const end = parseDate(ev.end);
-  const free = isFree(ev.price);
+  const free = isFreeEvent(ev);
   const embed = mapEmbed(ev);
   const link = mapLink(ev);
 
@@ -360,7 +385,7 @@ function openModal(ev) {
       </div>
       <div class="fact">
         <div class="fact-label">Цена</div>
-        <div class="fact-value">${escapeHtml(ev.price || "Безплатно")}</div>
+        <div class="fact-value">${escapeHtml(priceLabel(ev))}</div>
       </div>
       <div class="fact">
         <div class="fact-label">Място</div>
@@ -409,7 +434,7 @@ function openModal(ev) {
     }
 
     <div class="modal-actions">
-      ${ev.source_url ? `<a class="btn btn-primary" href="${escapeHtml(ev.source_url)}" target="_blank" rel="noopener">Отвори в Facebook</a>` : ""}
+      ${ev.source_url ? `<a class="btn btn-primary" href="${escapeHtml(ev.source_url)}" target="_blank" rel="noopener">${escapeHtml(sourceLabel(ev))}</a>` : ""}
       ${link ? `<a class="btn btn-ghost" href="${escapeHtml(link)}" target="_blank" rel="noopener">Маршрут</a>` : ""}
       <button class="btn btn-ghost" data-close type="button">Затвори</button>
     </div>
