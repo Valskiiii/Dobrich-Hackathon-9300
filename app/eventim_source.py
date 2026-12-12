@@ -35,6 +35,7 @@ headers — иначе връзката се реже (бот защита). З�
 
 from __future__ import annotations
 
+import hashlib
 import html
 import re
 from datetime import datetime
@@ -153,6 +154,17 @@ def _absolute_url(href: str) -> str:
     if href.startswith("http"):
         return href
     return BASE_URL + ("" if href.startswith("/") else "/") + href
+
+
+def _stable_id(key: tuple[str, str]) -> str:
+    """Стабилен id от (заглавие, дата).
+
+    `hash()` в Python е рандомизиран между процесите (PYTHONHASHSEED),
+    затова не може да се ползва за id в база — при всяко рестартиране
+    създаваше нови записи. Тук ползваме md5, който е детерминистичен.
+    """
+    raw = f"{key[0]}|{key[1]}".encode("utf-8")
+    return hashlib.md5(raw).hexdigest()[:12]
 
 
 def _slug_title(url: str) -> str:
@@ -363,7 +375,10 @@ def _parse_page(page: str, *, limit: int = 100) -> list[Event]:
 
             events.append(
                 Event(
-                    id=f"evt-{abs(hash(key)) % (10**12):012x}",
+                    # Детерминистичен id — `hash()` е рандомизиран между
+                    # процесите в Python, което създаваше дубликати при
+                    # всяко рестартиране.
+                    id=f"evt-{_stable_id(key)}",
                     title=title,
                     description="",
                     category=_map_category(title, venue),

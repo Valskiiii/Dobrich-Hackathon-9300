@@ -267,6 +267,74 @@ jobs:
               assert pe.source_url.endswith("-22429587/")
               assert "eventim" in pe.tags
 
+              # --- Eventim: стабилно id (без hash(), който е рандомизиран) ---
+              from app.eventim_source import _stable_id
+
+              key = ("Тестово събитие", "2027-01-29T18:30:00")
+              assert _stable_id(key) == _stable_id(key), "id-то трябва да е детерминистично"
+              assert len(_stable_id(key)) == 12
+              assert _stable_id(key) != _stable_id(("Друго", "2027-01-29T18:30:00"))
+
+              # --- ycd.bg парсер (офлайн, с фиктивна публикация) ---
+              from datetime import datetime as _dt
+
+              from app.ycd_source import _clean_title, _find_range, _to_event
+
+              # Диапазон от дати — многодневна кампания.
+              assert _find_range("Кампания | 04-12.12.2026 г.") == (
+                  _dt(2026, 12, 4),
+                  _dt(2026, 12, 12),
+              )
+              assert _find_range("Форум 4-12 декември 2026") == (
+                  _dt(2026, 12, 4),
+                  _dt(2026, 12, 12),
+              )
+              assert _find_range("Общуване без агресия | 09.12.2026 г.") is None
+
+              # Датата се маха от заглавието.
+              assert (
+                  _clean_title("Общуване без агресия | 09.12.2026 г.")
+                  == "Общуване без агресия"
+              )
+              assert (
+                  _clean_title("Кампания за доброволчество | 04-12.12.2026 г.")
+                  == "Кампания за доброволчество"
+              )
+
+              fake_post = {
+                  "id": 999,
+                  "link": "https://ycd.bg/?p=999",
+                  "title": {"rendered": "Тестова кампания | 04-12.12.2026 г."},
+                  "content": {"rendered": "<p>#Тест Описание на кампанията.</p>"},
+                  "featured_media": 0,
+              }
+
+              # По време на кампанията събитието е активно (start/end от диапазона).
+              yev = _to_event(fake_post, "", now=_dt(2026, 12, 12, 11, 0))
+              assert yev is not None, "кампанията трябва да е активна на 12.12"
+              assert yev.id == "ycd-999"
+              assert yev.title == "Тестова кампания"
+              assert yev.start == _dt(2026, 12, 4, 10, 0)
+              assert yev.end == _dt(2026, 12, 12, 18, 0)
+              assert yev.venue == "Младежки център – Добрич"
+              assert "ycd" in yev.tags
+
+              # След края на диапазона → пропуска се.
+              assert _to_event(fake_post, "", now=_dt(2026, 12, 13, 9, 0)) is None
+
+              # Часът не бива да се бърка с част от дата (12.12 ≠ 12:12).
+              time_post = {
+                  "id": 1000,
+                  "link": "https://ycd.bg/?p=1000",
+                  "title": {"rendered": "Концерт | 20.12.2026 г."},
+                  "content": {"rendered": "<p>Начало от 19:00 ч.</p>"},
+                  "featured_media": 0,
+              }
+              tev = _to_event(time_post, "", now=_dt(2026, 12, 1, 9, 0))
+              assert tev is not None
+              assert tev.start == _dt(2026, 12, 20, 19, 0), tev.start
+              assert tev.end is None
+
               # --- „Ще дойда“ (присъствие) ---
               # Анонимен вижда броя, но не може да натисне.
               client.post("/api/auth/logout")

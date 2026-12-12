@@ -19,6 +19,7 @@ from .eventim_source import EventimSourceError, fetch_events as fetch_eventim_ev
 from .facebook_api import FacebookError, publish_post, verify_token
 from .geocoder import DOBRICH_CENTER, geocode_event
 from .index import EventIndex
+from .ycd_source import YcdSourceError, fetch_events as fetch_ycd_events
 from .models import (
     AttendanceOut,
     AuthResponse,
@@ -88,6 +89,12 @@ def _startup() -> None:
                 db.save_event(event)
         except Exception as exc:  # noqa: BLE001
             print(f"[startup] eventim.bg се провали: {exc}")
+
+        try:
+            for event in fetch_ycd_events(limit=100):
+                db.save_event(event)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[startup] ycd.bg се провали: {exc}")
     _bootstrap_admin()
     _ensure_default_admin()
     _load_index()
@@ -1046,10 +1053,12 @@ def admin_scrape(
       (структурирани данни, без HTML парсване).
     - **eventim.bg** — официален билетен портал; парсва се HTML-ът на
       градската страница за Добрич.
+    - **ycd.bg** — Младежки център – Добрич; WordPress REST API, датите се
+      извличат от заглавието/текста на публикациите.
 
     Събитията се разпознават по стабилен id, така че повторното изтегляне
     обновява съществуващите вместо да създава дубликати. Ако един източник
-    се провали, другият пак се обработва.
+    се провали, другите пак се обработват.
     """
     options = payload or ScrapeRequest()
 
@@ -1065,6 +1074,11 @@ def admin_scrape(
         fetched.extend(fetch_eventim_events(limit=options.limit))
     except EventimSourceError as exc:
         errors.append(f"eventim.bg: {exc}")
+
+    try:
+        fetched.extend(fetch_ycd_events(limit=options.limit))
+    except YcdSourceError as exc:
+        errors.append(f"ycd.bg: {exc}")
 
     if not fetched and errors:
         raise HTTPException(status_code=502, detail="; ".join(errors))
