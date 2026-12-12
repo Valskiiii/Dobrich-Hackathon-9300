@@ -30,6 +30,39 @@ function fmtTime(date) {
   return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 }
 
+/** „12 дек“ — кратка дата за бутона на прожекцията. */
+function fmtDayShort(date) {
+  return `${date.getDate()} ${MONTHS[date.getMonth()]}`;
+}
+
+/** „събота, 12 декември“ — за заглавието на групата. */
+function fmtDayLong(date) {
+  const WEEKDAYS_FULL = [
+    "неделя",
+    "понеделник",
+    "вторник",
+    "сряда",
+    "четвъртък",
+    "петък",
+    "събота",
+  ];
+  const MONTHS_FULL = [
+    "януари",
+    "февруари",
+    "март",
+    "април",
+    "май",
+    "юни",
+    "юли",
+    "август",
+    "септември",
+    "октомври",
+    "ноември",
+    "декември",
+  ];
+  return `${WEEKDAYS_FULL[date.getDay()]}, ${date.getDate()} ${MONTHS_FULL[date.getMonth()]}`;
+}
+
 /* ------------------------------ Зареждане ------------------------------ */
 
 async function load() {
@@ -217,8 +250,11 @@ function renderList() {
           const past = t.start < now;
           return `<a class="cinema-time${past ? " is-past" : ""}"
                      href="${escapeHtml(t.url || "#")}"
-                     ${t.url ? 'target="_blank" rel="noopener"' : ""}>
-                    ${fmtTime(t.start)}<span class="cinema-time-arrow">↗</span>
+                     ${t.url ? 'target="_blank" rel="noopener"' : ""}
+                     title="${fmtDayLong(t.start)} · ${fmtTime(t.start)}">
+                    <span class="cinema-time-day">${fmtDayShort(t.start)}</span>
+                    <span class="cinema-time-hour">${fmtTime(t.start)}</span>
+                    <span class="cinema-time-arrow">↗</span>
                   </a>`;
         })
         .join("");
@@ -243,11 +279,14 @@ function renderList() {
         ? `<img class="cinema-poster" src="${escapeHtml(g.image)}" alt="" loading="lazy" />`
         : `<div class="cinema-poster cinema-poster-empty">🎬</div>`;
 
+      const dayDate = new Date(g.times[0].start);
+
       return `
         <article class="cinema-film">
           ${poster}
           <div class="cinema-info">
             <h2 class="cinema-title">${escapeHtml(g.title)}</h2>
+            <p class="cinema-film-day">${fmtDayLong(dayDate)}</p>
             ${tags.length ? `<div class="cinema-meta">${tags.join("")}</div>` : ""}
             <div class="cinema-times">${times}</div>
           </div>

@@ -151,6 +151,15 @@
   color: var(--text);
 }
 
+/* Дата на прожекцията под заглавието на филма. */
+.cinema-film-day {
+  margin: 0 0 0.45rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #c4b5fd;
+  text-transform: capitalize;
+}
+
 .cinema-meta {
   display: flex;
   flex-wrap: wrap;
@@ -212,6 +221,19 @@
   transition: all 0.15s ease;
 }
 
+/* Датата в бутона на прожекцията — по-малка и по-бледа от часа. */
+.cinema-time-day {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-faint);
+  padding-right: 0.3rem;
+  border-right: 1px solid var(--border-strong);
+}
+
+.cinema-time-hour { font-size: 0.84rem; }
+
+.cinema-time:hover .cinema-time-day { color: var(--text-dim); }
+
 .cinema-time:hover {
   border-color: var(--accent);
   background: rgba(124, 92, 255, 0.16);
@@ -238,6 +260,9 @@
   }
   .cinema-poster { width: 68px; }
   .cinema-title { font-size: 0.92rem; }
+  .cinema-film-day { font-size: 0.72rem; }
   .cinema-time { font-size: 0.78rem; padding: 0.3rem 0.5rem; }
+  .cinema-time-day { font-size: 0.64rem; }
+  .cinema-time-hour { font-size: 0.8rem; }
   .cinema-filters { gap: 0.6rem; }
 }
