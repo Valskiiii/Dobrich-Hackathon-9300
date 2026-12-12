@@ -56,6 +56,7 @@ function sourceLabel(ev) {
   if (/visit\.dobrich\.bg/i.test(url)) return "Оригинална публикация";
   if (/ycd\.bg/i.test(url)) return "Оригинална публикация";
   if (/dramadobrich\.com/i.test(url)) return "Програма на театъра";
+  if (/kinoarena\.com/i.test(url)) return "Купи билет";
   return "Отвори в Facebook";
 }
 

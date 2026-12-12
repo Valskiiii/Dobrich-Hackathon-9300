@@ -109,13 +109,16 @@ async function loadEvents() {
 
 /* ------------------------------ Карта ------------------------------ */
 
-function pinIcon(ev) {
+function pinIcon(ev, count = 1) {
   const color = categoryColor(ev.category);
   const approx = ev.approx ? " is-approx" : "";
+  const badge =
+    count > 1 ? `<span class="map-pin-count">${count > 99 ? "99+" : count}</span>` : "";
   return L.divIcon({
     className: "map-pin-wrap",
     html: `<span class="map-pin${approx}" style="--pin:${color}">
              <span class="map-pin-dot"></span>
+             ${badge}
            </span>`,
     iconSize: [26, 34],
     iconAnchor: [13, 34],
@@ -200,22 +203,84 @@ function renderMarkers() {
 
   state.markers.clearLayers();
 
+  // Групираме събитията по координати. Киното например има 100+ прожекции
+  // на една точка — иначе картата се задръства с еднакви пинчета.
+  const groups = new Map();
   for (const ev of state.items) {
-    const marker = L.marker([ev.lat, ev.lon], {
-      icon: pinIcon(ev),
-      title: ev.title,
+    const key = `${ev.lat.toFixed(5)},${ev.lon.toFixed(5)}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(ev);
+  }
+
+  for (const events of groups.values()) {
+    const first = events[0];
+    const marker = L.marker([first.lat, first.lon], {
+      icon: pinIcon(first, events.length),
+      title: events.length > 1 ? `${first.venue || first.title} (${events.length})` : first.title,
       riseOnHover: true,
     });
-    marker.bindPopup(popupHtml(ev), {
-      maxWidth: 380,
-      minWidth: 320,
-      className: "map-popup-shell",
-      autoPanPadding: [24, 24],
-    });
+    marker.bindPopup(
+      events.length > 1 ? groupPopupHtml(events) : popupHtml(first),
+      {
+        maxWidth: 380,
+        minWidth: 320,
+        className: "map-popup-shell",
+        autoPanPadding: [24, 24],
+      }
+    );
     state.markers.addLayer(marker);
   }
 
   el("mapEmpty").hidden = state.items.length > 0;
+}
+
+/** Попъп за няколко събития на едно място (напр. всички прожекции). */
+function groupPopupHtml(events) {
+  const first = events[0];
+  const place = first.venue || first.place_label || "Едно място";
+  const sorted = [...events].sort((a, b) => new Date(a.start) - new Date(b.start));
+
+  const rows = sorted
+    .slice(0, 40)
+    .map((ev) => {
+      const d = new Date(ev.start);
+      const when = `${d.getDate()} ${MONTHS[d.getMonth()]} · ${String(d.getHours()).padStart(2, "0")}:${String(
+        d.getMinutes()
+      ).padStart(2, "0")}`;
+      return `<li class="map-group-row">
+          <a href="/event/${encodeURIComponent(ev.id)}">
+            <span class="map-group-when">${when}</span>
+            <span class="map-group-title">${escapeHtml(ev.title)}</span>
+          </a>
+        </li>`;
+    })
+    .join("");
+
+  const more =
+    sorted.length > 40
+      ? `<p class="map-group-more">… и още ${sorted.length - 40}</p>`
+      : "";
+
+  return `
+    <div class="map-popup">
+      <div class="map-popup-head">
+        <span class="map-popup-cat">${escapeHtml(first.category)}</span>
+        <span class="map-popup-count">${events.length} събития</span>
+      </div>
+      <h3 class="map-popup-title">${escapeHtml(place)}</h3>
+      <p class="map-popup-addr">${escapeHtml(first.address || "")}</p>
+      <ul class="map-group-list">${rows}</ul>
+      ${more}
+      <div class="map-popup-actions">
+        <a class="btn btn-primary" href="${mapsLinkFor(first)}" target="_blank" rel="noopener">Маршрут</a>
+      </div>
+    </div>`;
+}
+
+/** Линк към Google Maps за дадено събитие. */
+function mapsLinkFor(ev) {
+  const query = [ev.venue, ev.address].filter(Boolean).join(", ") || "Добрич";
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }
 
 function fitToMarkers() {

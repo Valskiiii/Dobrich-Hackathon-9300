@@ -1,0 +1,243 @@
+/* Кино програма — стилове */
+
+.cinema-body { min-height: 100vh; }
+
+.cinema-main {
+  padding-top: 2rem;
+  padding-bottom: 4rem;
+}
+
+.cinema-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.4rem;
+}
+
+.cinema-head h1 {
+  margin: 0 0 0.3rem;
+  font-size: clamp(1.5rem, 4vw, 2.1rem);
+  letter-spacing: -0.02em;
+}
+
+.cinema-sub {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--text-dim);
+}
+
+.cinema-map-btn { flex: none; }
+
+/* ---------------- Дни ---------------- */
+.cinema-days {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding-bottom: 0.6rem;
+  margin-bottom: 1rem;
+  scrollbar-width: thin;
+}
+
+.cinema-day {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  min-width: 74px;
+  padding: 0.55rem 0.7rem;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-dim);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.cinema-day:hover { color: var(--text); background: var(--surface-strong); }
+
+.cinema-day.active {
+  color: #fff;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  border-color: transparent;
+}
+
+.cinema-day-num { font-size: 1rem; font-weight: 800; }
+.cinema-day-wd { font-size: 0.68rem; opacity: 0.85; }
+.cinema-day-count {
+  font-size: 0.64rem;
+  font-weight: 700;
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------- Филтри ---------------- */
+.cinema-filters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.4rem;
+}
+
+.cinema-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cinema-toggle input { accent-color: var(--accent); }
+
+/* ---------------- Списък ---------------- */
+.cinema-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.cinema-empty {
+  padding: 2.5rem 1rem;
+  text-align: center;
+  color: var(--text-faint);
+  font-size: 0.88rem;
+}
+
+.cinema-film {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  gap: 1rem;
+  padding: 0.9rem;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  transition: border-color 0.16s ease;
+}
+
+.cinema-film:hover { border-color: var(--border-strong); }
+
+.cinema-poster {
+  width: 92px;
+  aspect-ratio: 2 / 3;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--surface-strong);
+  display: block;
+}
+
+.cinema-poster-empty {
+  display: grid;
+  place-items: center;
+  font-size: 1.6rem;
+  color: var(--text-faint);
+}
+
+.cinema-info { min-width: 0; }
+
+.cinema-title {
+  margin: 0 0 0.3rem;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text);
+}
+
+.cinema-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 0.55rem;
+}
+
+.cinema-tag {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 0.16rem 0.45rem;
+  border-radius: 6px;
+  background: rgba(124, 92, 255, 0.16);
+  color: #c4b5fd;
+  border: 1px solid rgba(124, 92, 255, 0.28);
+}
+
+.cinema-tag.is-age {
+  background: rgba(251, 191, 36, 0.14);
+  color: #fcd34d;
+  border-color: rgba(251, 191, 36, 0.28);
+}
+
+.cinema-tag.is-kids {
+  background: rgba(251, 146, 60, 0.14);
+  color: #fdba74;
+  border-color: rgba(251, 146, 60, 0.28);
+}
+
+.cinema-note {
+  margin: 0 0 0.55rem;
+  font-size: 0.76rem;
+  color: var(--text-faint);
+}
+
+/* Часове */
+.cinema-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.cinema-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.34rem 0.6rem;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-strong);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  transition: all 0.15s ease;
+}
+
+.cinema-time:hover {
+  border-color: var(--accent);
+  background: rgba(124, 92, 255, 0.16);
+  color: #fff;
+}
+
+.cinema-time.is-past {
+  opacity: 0.42;
+  text-decoration: line-through;
+}
+
+.cinema-time-arrow { font-size: 0.7rem; opacity: 0.6; }
+
+/* ---------------- Мобилно ---------------- */
+@media (max-width: 640px) {
+  .cinema-main { padding-top: 1.4rem; }
+  .cinema-head { gap: 0.7rem; }
+  .cinema-head h1 { font-size: 1.35rem; }
+  .cinema-map-btn { font-size: 0.76rem; padding: 0.45rem 0.65rem; }
+  .cinema-film {
+    grid-template-columns: 68px 1fr;
+    gap: 0.75rem;
+    padding: 0.75rem;
+  }
+  .cinema-poster { width: 68px; }
+  .cinema-title { font-size: 0.92rem; }
+  .cinema-time { font-size: 0.78rem; padding: 0.3rem 0.5rem; }
+  .cinema-filters { gap: 0.6rem; }
+}

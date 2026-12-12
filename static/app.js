@@ -362,13 +362,14 @@ function isEventim(ev) {
   return /eventim\.bg/i.test(ev.source_url || "");
 }
 
-/** Ключ на източника: `visit`, `eventim`, `ycd`, `drama` или `other`. */
+/** Ключ на източника: `visit`, `eventim`, `ycd`, `drama`, `kino` или `other`. */
 function sourceKey(ev) {
   const url = ev.source_url || "";
   if (/eventim\.bg/i.test(url)) return "eventim";
   if (/visit\.dobrich\.bg/i.test(url)) return "visit";
   if (/ycd\.bg/i.test(url)) return "ycd";
   if (/dramadobrich\.com/i.test(url)) return "drama";
+  if (/kinoarena\.com/i.test(url)) return "kino";
   return "other";
 }
 
@@ -379,6 +380,7 @@ function sourceLabel(ev) {
   if (key === "visit") return "Оригинална публикация";
   if (key === "ycd") return "Оригинална публикация";
   if (key === "drama") return "Програма на театъра";
+  if (key === "kino") return "Купи билет";
   return "Отвори в Facebook";
 }
 
@@ -703,7 +705,7 @@ function init() {
 
 /** Брои събитията по източник и ги показва в падащото меню. */
 function updateSourceCounts(items) {
-  const counts = { visit: 0, eventim: 0, ycd: 0, drama: 0, other: 0 };
+  const counts = { visit: 0, eventim: 0, ycd: 0, drama: 0, kino: 0, other: 0 };
   for (const ev of items) counts[sourceKey(ev)] += 1;
 
   for (const node of document.querySelectorAll("[data-source-count]")) {

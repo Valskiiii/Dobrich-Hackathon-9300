@@ -20,6 +20,7 @@ from .eventim_source import EventimSourceError, fetch_events as fetch_eventim_ev
 from .facebook_api import FacebookError, publish_post, verify_token
 from .geocoder import DOBRICH_CENTER, geocode_event
 from .index import EventIndex
+from .kino_source import KinoSourceError, fetch_events as fetch_kino_events
 from .llm import (
     DEFAULT_BASE_URL as LLM_DEFAULT_BASE_URL,
     DEFAULT_MODEL as LLM_DEFAULT_MODEL,
@@ -114,6 +115,12 @@ def _startup() -> None:
                 db.save_event(event)
         except Exception as exc:  # noqa: BLE001
             print(f"[startup] dramadobrich.com се провали: {exc}")
+
+        try:
+            for event in fetch_kino_events(days=7):
+                db.save_event(event)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[startup] kinoarena.com се провали: {exc}")
     _bootstrap_admin()
     _ensure_default_admin()
     _load_index()
@@ -1259,6 +1266,8 @@ def admin_scrape(
       извличат от заглавието/текста на публикациите.
     - **dramadobrich.com** — Драматичен театър „Йордан Йовков“; програмата
       е HTML таблица, взимат се само спектаклите в Добрич (без турнетата).
+    - **kinoarena.com** — Кино Арена DS Park Добрич; по едно събитие на
+      прожекция за следващите 7 дни.
 
     Събитията се разпознават по стабилен id, така че повторното изтегляне
     обновява съществуващите вместо да създава дубликати. Ако един източник
@@ -1288,6 +1297,11 @@ def admin_scrape(
         fetched.extend(fetch_drama_events(limit=options.limit))
     except DramaSourceError as exc:
         errors.append(f"dramadobrich.com: {exc}")
+
+    try:
+        fetched.extend(fetch_kino_events(days=7))
+    except KinoSourceError as exc:
+        errors.append(f"kinoarena.com: {exc}")
 
     if not fetched and errors:
         raise HTTPException(status_code=502, detail="; ".join(errors))
@@ -1373,6 +1387,12 @@ def serve_submit() -> FileResponse:
 def serve_map() -> FileResponse:
     """Таб с карта на всички събития."""
     return _page("map.html")
+
+
+@app.get("/cinema", include_in_schema=False)
+def serve_cinema() -> FileResponse:
+    """Таб с кино програмата на Кино Арена Добрич."""
+    return _page("cinema.html")
 
 
 @app.get("/event/{event_id}", include_in_schema=False)

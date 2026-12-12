@@ -1160,18 +1160,21 @@ body {
   .brand-text strong { font-size: 0.92rem; }
   .header-actions .btn { padding: 0.45rem 0.6rem; font-size: 0.74rem; white-space: nowrap; }
   /* „Предложи събитие“ е дълъг надпис — на мобилно показваме само иконата. */
-  #submitLink { font-size: 0; padding: 0.45rem 0.55rem; }
-  #submitLink::before { content: "＋"; font-size: 1rem; line-height: 1; }
+  #submitLink { font-size: 0; padding: 0.42rem 0.38rem; }
+  #submitLink::before { content: "＋"; font-size: 0.95rem; line-height: 1; }
   /* „🗺️ Карта“ също е дълъг — само иконата. */
-  #mapLink { font-size: 0; padding: 0.45rem 0.5rem; }
-  #mapLink::before { content: "🗺️"; font-size: 0.95rem; line-height: 1; }
+  #mapLink { font-size: 0; padding: 0.42rem 0.38rem; }
+  #mapLink::before { content: "🗺️"; font-size: 0.9rem; line-height: 1; }
+  /* „🎬 Кино“ — само иконата. */
+  #cinemaLink { font-size: 0; padding: 0.42rem 0.38rem; }
+  #cinemaLink::before { content: "🎬"; font-size: 0.9rem; line-height: 1; }
   /* „Админ табло“ е дълъг надпис — на мобилно само иконата. */
-  #adminLink { font-size: 0; padding: 0.45rem 0.5rem; }
-  #adminLink::before { content: "⚙️"; font-size: 0.95rem; line-height: 1; }
+  #adminLink { font-size: 0; padding: 0.42rem 0.38rem; }
+  #adminLink::before { content: "⚙️"; font-size: 0.9rem; line-height: 1; }
   /* Хедърът на мобилно е тесен — свиваме отстъпите, за да няма скрол. */
-  .header-actions { gap: 0.25rem; }
-  .header-actions .btn { padding: 0.45rem 0.5rem; }
-  .user-chip { max-width: 38px; padding: 0.24rem; }
+  .header-actions { gap: 0.2rem; }
+  .header-actions .btn { padding: 0.42rem 0.42rem; }
+  .user-chip { max-width: 34px; padding: 0.22rem; }
   .hero-stats { grid-template-columns: 1fr 1fr; }
   .stat-card { min-height: 84px; padding: 0.9rem; }
   .stat-value { font-size: 1.55rem; }

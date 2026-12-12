@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Кино · Dobrich Pulse</title>
+  <meta name="description" content="Прожекциите в Кино Арена DS Park Добрич — всички часове за следващите дни." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css?v=40" />
+  <link rel="stylesheet" href="/static/cinema.css?v=1" />
+</head>
+<body class="cinema-body">
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark">D</span>
+        <span class="brand-text">
+          <strong>Dobrich Pulse</strong>
+          <small>кино програма</small>
+        </span>
+      </a>
+      <div class="header-actions">
+        <a class="btn btn-ghost" href="/map">🗺️ Карта</a>
+        <a class="btn btn-ghost" href="/">← Всички събития</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container cinema-main">
+    <div class="cinema-head">
+      <div>
+        <h1>🎬 Кино Арена Добрич</h1>
+        <p class="cinema-sub" id="cinemaSub">Зареждане на програмата…</p>
+      </div>
+      <a class="btn btn-ghost cinema-map-btn" id="cinemaMapBtn"
+         href="https://www.google.com/maps/search/?api=1&query=43.568659276540174,27.84747841337525"
+         target="_blank" rel="noopener">
+        📍 Как да стигна
+      </a>
+    </div>
+
+    <!-- ДНИ -->
+    <div class="cinema-days" id="cinemaDays" role="group" aria-label="Дни"></div>
+
+    <!-- ФИЛТРИ -->
+    <div class="cinema-filters">
+      <div class="category-chips" id="cinemaChips" role="group" aria-label="Категории"></div>
+      <label class="cinema-toggle">
+        <input id="cinemaPastToggle" type="checkbox" />
+        <span>Покажи отминали часове</span>
+      </label>
+    </div>
+
+    <!-- РЕЗУЛТАТИ -->
+    <div class="cinema-list" id="cinemaList">
+      <p class="cinema-empty">Зареждане…</p>
+    </div>
+  </main>
+
+  <script src="/static/cinema.js?v=1"></script>
+</body>
+</html>

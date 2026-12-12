@@ -667,5 +667,88 @@ jobs:
               )
               assert drama_posters["тримата мускетари"] == "https://www.dramadobrich.com/b.jpg"
 
+              # --- kinoarena.com парсер (офлайн, с фиктивен HTML) ---
+              from app.kino_source import (
+                  _absolute as _kino_abs,
+                  _clean as _kino_clean,
+                  _map_category as _kino_cat,
+                  _parse_page as _kino_parse,
+                )
+
+              assert _kino_clean("<b>Дюн</b>  &amp;  Част 2") == "Дюн & Част 2"
+              assert _kino_abs("/uploads/a.jpg") == "https://www.kinoarena.com/uploads/a.jpg"
+              assert _kino_abs("//cdn.test/b.jpg") == "https://cdn.test/b.jpg"
+              assert _kino_abs("https://x.test/c.jpg") == "https://x.test/c.jpg"
+
+              # Детските заглавия отиват в „Детски“, останалите в „Кино“.
+              assert _kino_cat("Астерикс в Кралство Нубия", "") == "Детски"
+              assert _kino_cat("Дюн: Част втора", "") == "Кино"
+
+              fake_kino = """
+              <div class="scheduleRow">
+                <aside class="sideInfo">
+                  <div class="movieBox"><img class="thumbnail" src="/uploads/dune.jpg"></div>
+                </aside>
+                <div class="contentWrapper">
+                  <header class="rowHeader">
+                    <h5 class="title"><a href="/bg/movie/dune">Дюн: Част втора</a></h5>
+                    <em class="gold"><strong>премиера</strong> Петък, 04.12.2026</em>
+                  </header>
+                  <div class="timeTable">
+                    <div class="row">
+                      <div class="attr secondary">
+                        <div class="item" data-title="LUXE"></div>
+                        <div class="item" data-title="Digital"></div>
+                      </div>
+                      <div class="timelineSet">
+                        <span class="time">19:00</span>
+                        <span class="time">21:30</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="scheduleRow">
+                <aside class="sideInfo">
+                  <div class="movieBox"><img class="thumbnail" src="/uploads/kids.jpg"></div>
+                </aside>
+                <div class="contentWrapper">
+                  <header class="rowHeader">
+                    <h5 class="title"><a href="/bg/movie/kids">Астерикс в Кралство Нубия</a></h5>
+                  </header>
+                  <div class="timeTable">
+                    <div class="row">
+                      <div class="timelineSet">
+                        <span class="time">13:00</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              """
+
+              kino_items = _kino_parse(fake_kino, _dt(2026, 12, 12).date())
+              # Всяка прожекция е отделно събитие.
+              assert len(kino_items) == 3, [i["title"] for i in kino_items]
+              assert kino_items[0]["title"] == "Дюн: Част втора"
+              assert kino_items[0]["start"] == _dt(2026, 12, 12, 19, 0)
+              assert kino_items[1]["start"] == _dt(2026, 12, 12, 21, 30)
+              assert kino_items[2]["title"] == "Астерикс в Кралство Нубия"
+              assert kino_items[2]["start"] == _dt(2026, 12, 12, 13, 0)
+              assert kino_items[0]["image"] == "https://www.kinoarena.com/uploads/dune.jpg"
+              assert "LUXE" in kino_items[0]["techs"]
+              assert kino_items[0]["premiere"].startswith("премиера")
+
+              # Киното е в речника на геокодера с точни координати.
+              from app.geocoder import geocode as _geo
+
+              k_lat, k_lon, k_label = _geo("Кино Арена DS Park Добрич", "", use_network=False)
+              assert k_label == "Кино Арена DS Park Добрич", k_label
+              assert abs(k_lat - 43.568659276540174) < 1e-9
+              assert abs(k_lon - 27.84747841337525) < 1e-9
+
+              # Страницата /cinema се сервира.
+              assert client.get("/cinema").status_code == 200
+
               print("OK: auth + тикети + пакетен импорт + Facebook работят")
           PY

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=39" />
+  <link rel="stylesheet" href="/static/styles.css?v=43" />
 </head>
 <body>
   <div class="bg-glow" aria-hidden="true"></div>
@@ -28,7 +28,7 @@
                   aria-haspopup="true" aria-expanded="false"
                   title="Виж откъде идват събитията">
             <span class="dot"></span>
-            <span class="badge-text">4 източника</span>
+            <span class="badge-text">5 източника</span>
             <span class="badge-caret" aria-hidden="true">▾</span>
           </button>
           <div class="source-dropdown" id="sourceDropdown" hidden>
@@ -65,10 +65,19 @@
               </span>
               <span class="source-count" data-source-count="drama">—</span>
             </a>
+            <a class="source-item" href="https://www.kinoarena.com/bg/cinema/kino-arena-dobrich/movies" target="_blank" rel="noopener">
+              <span class="source-dot" style="--c:#a78bfa"></span>
+              <span class="source-body">
+                <strong>kinoarena.com</strong>
+                <small>Кино Арена DS Park Добрич</small>
+              </span>
+              <span class="source-count" data-source-count="kino">—</span>
+            </a>
             <p class="source-foot" id="sourceFoot">Общо 0 събития</p>
           </div>
         </div>
         <a class="btn btn-ghost" id="adminLink" href="/admin" hidden>Админ табло</a>
+        <a class="btn btn-ghost" id="cinemaLink" href="/cinema">🎬 Кино</a>
         <a class="btn btn-ghost" id="mapLink" href="/map">🗺️ Карта</a>
         <a class="btn btn-ghost" id="submitLink" href="/submit" hidden>Предложи събитие</a>
         <a class="btn btn-ghost" id="loginLink" href="/login">Вход</a>
@@ -78,6 +87,7 @@
             <span class="user-email" id="userEmail"></span>
           </button>
           <div class="user-dropdown" id="userDropdown" hidden>
+            <a href="/cinema">🎬 Кино програма</a>
             <a href="/map">🗺️ Карта на събитията</a>
             <a href="/submit" id="dropdownSubmit">Предложи събитие</a>
             <a href="/admin" id="dropdownAdmin" hidden>Админ табло</a>
@@ -177,7 +187,7 @@
   <footer class="site-footer">
     <div class="container footer-inner">
       <p>
-        <strong>Dobrich Pulse</strong> · данни от visit.dobrich.bg, eventim.bg, ycd.bg и dramadobrich.com.
+        <strong>Dobrich Pulse</strong> · данни от visit.dobrich.bg, eventim.bg, ycd.bg, dramadobrich.com и kinoarena.com.
         Реалното извличане от Facebook групи ще бъде добавено скоро.
       </p>
       <p class="footer-meta" id="footerMeta"></p>
@@ -217,6 +227,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=39"></script>
+  <script src="/static/app.js?v=41"></script>
 </body>
 </html>
