@@ -207,6 +207,16 @@ def get_password_hash(user_id: str) -> str | None:
     return row["password_hash"] if row else None
 
 
+def set_password(user_id: str, password_hash: str) -> bool:
+    """Сменя паролата на потребител."""
+    with connect() as conn:
+        cur = conn.execute(
+            "UPDATE users SET password_hash = ?, provider = 'password' WHERE id = ?",
+            (password_hash, user_id),
+        )
+    return cur.rowcount > 0
+
+
 def list_users() -> list[dict[str, Any]]:
     with connect() as conn:
         rows = conn.execute("SELECT * FROM users ORDER BY created_at").fetchall()

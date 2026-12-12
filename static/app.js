@@ -362,10 +362,21 @@ function isEventim(ev) {
   return /eventim\.bg/i.test(ev.source_url || "");
 }
 
+/** Ключ на източника: `visit`, `eventim`, `ycd` или `other`. */
+function sourceKey(ev) {
+  const url = ev.source_url || "";
+  if (/eventim\.bg/i.test(url)) return "eventim";
+  if (/visit\.dobrich\.bg/i.test(url)) return "visit";
+  if (/ycd\.bg/i.test(url)) return "ycd";
+  return "other";
+}
+
 /** Текст на бутона към оригиналната публикация. */
 function sourceLabel(ev) {
-  if (isEventim(ev)) return "Купи билети";
-  if (/visit\.dobrich\.bg/i.test(ev.source_url || "")) return "Оригинална публикация";
+  const key = sourceKey(ev);
+  if (key === "eventim") return "Купи билети";
+  if (key === "visit") return "Оригинална публикация";
+  if (key === "ycd") return "Оригинална публикация";
   return "Отвори в Facebook";
 }
 
@@ -679,10 +690,72 @@ function init() {
   });
 
   initAuth();
+  initSourceMenu();
 
   loadStats();
   loadCategories();
   loadEvents();
+}
+
+/* --------------------------- Source menu --------------------------- */
+
+/** Брои събитията по източник и ги показва в падащото меню. */
+function updateSourceCounts(items) {
+  const counts = { visit: 0, eventim: 0, ycd: 0, other: 0 };
+  for (const ev of items) counts[sourceKey(ev)] += 1;
+
+  for (const node of document.querySelectorAll("[data-source-count]")) {
+    const key = node.dataset.sourceCount;
+    node.textContent = counts[key] ?? 0;
+  }
+
+  const total = items.length;
+  const foot = el("sourceFoot");
+  if (foot) {
+    foot.textContent = total === 1 ? "Общо 1 събитие" : `Общо ${total} събития`;
+  }
+}
+
+/** Зарежда всички събития (без филтри), за да преброи източниците. */
+async function loadSourceCounts() {
+  try {
+    const res = await fetch(`${API.events}?limit=200&sort=date`);
+    if (!res.ok) return;
+    const data = await res.json();
+    updateSourceCounts(data.items || []);
+  } catch {
+    /* офлайн — оставяме тиретата */
+  }
+}
+
+/** Кликаем бадж „3 източника“ → падащо меню с източниците и броя. */
+function initSourceMenu() {
+  const badge = el("sourceBadge");
+  const dropdown = el("sourceDropdown");
+  if (!badge || !dropdown) return;
+
+  badge.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const open = dropdown.hidden;
+    dropdown.hidden = !open;
+    badge.setAttribute("aria-expanded", String(open));
+  });
+
+  document.addEventListener("click", () => {
+    dropdown.hidden = true;
+    badge.setAttribute("aria-expanded", "false");
+  });
+
+  dropdown.addEventListener("click", (e) => e.stopPropagation());
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !dropdown.hidden) {
+      dropdown.hidden = true;
+      badge.setAttribute("aria-expanded", "false");
+    }
+  });
+
+  loadSourceCounts();
 }
 
 /* ------------------------------ Auth ------------------------------ */

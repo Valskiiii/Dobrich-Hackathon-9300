@@ -101,25 +101,37 @@ def _startup() -> None:
 
 
 def _ensure_default_admin() -> None:
-    """Гарантира, че съществува прост вход `admin` / `admin@123`.
+    """Гарантира, че винаги има работещ вход `admin` / `admin@123`.
 
-    Ако акаунтът вече съществува, не пипаме паролата му — само гарантираме
-    админ права. Така смяна на паролата през CLI остава валидна.
+    Паролата се **налага** при всяко стартиране, защото иначе акаунтът може
+    да остане с друга (забравена) парола и админ таблото става недостъпно.
+    Същото важи и за `admin@dobrich.bg`, ако съществува — така и двата
+    входа работят с една и съща парола.
+
+    Ако на хостинг е зададен `ADMIN_PASSWORD`, него не го пипаме — тогава
+    `_bootstrap_admin()` отговаря за акаунта.
     """
-    existing = db.get_user_by_email("admin")
-    if existing:
-        if not existing["is_admin"]:
-            db.set_admin(existing["id"], True)
+    if os.getenv("ADMIN_PASSWORD"):
         return
 
-    try:
-        db.create_user(
-            "admin",
-            password_hash=auth.hash_password("admin@123"),
-            is_admin=True,
-        )
-    except Exception:  # noqa: BLE001 — не бива да спира старта
-        pass
+    default_hash = auth.hash_password("admin@123")
+
+    for identifier in ("admin", "admin@dobrich.bg"):
+        existing = db.get_user_by_email(identifier)
+        if existing:
+            db.set_password(existing["id"], default_hash)
+            if not existing["is_admin"]:
+                db.set_admin(existing["id"], True)
+            continue
+
+        # Създаваме само краткия `admin` — имейлът се създава при нужда.
+        if identifier != "admin":
+            continue
+
+        try:
+            db.create_user(identifier, password_hash=default_hash, is_admin=True)
+        except Exception:  # noqa: BLE001 — не бива да спира старта
+            pass
 
 
 def _bootstrap_admin() -> None:

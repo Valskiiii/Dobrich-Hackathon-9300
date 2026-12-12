@@ -455,5 +455,33 @@ jobs:
               assert client.post("/api/admin/facebook/test").status_code == 401
               assert client.get("/api/admin/facebook/posts").status_code == 401
 
+              # --- Админ паролата се налага при всяко стартиране ---
+              # Ако някой е сменил паролата на `admin`, следващият старт я
+              # връща на `admin@123`, за да не остане админ таблото недостъпно.
+              from app import auth as _auth
+              from app import db as _db
+              from app.main import _ensure_default_admin
+
+              admin_user = _db.get_user_by_email("admin")
+              assert admin_user is not None, "трябва да има admin акаунт"
+              _db.set_password(admin_user["id"], _auth.hash_password("drugaparola123"))
+
+              # Счупена парола → входът не работи.
+              assert (
+                  client.post(
+                      "/api/auth/login", json={"email": "admin", "password": "admin@123"}
+                  ).status_code
+                  == 401
+              )
+
+              # Стартирането на приложението налага паролата отново.
+              _ensure_default_admin()
+              assert (
+                  client.post(
+                      "/api/auth/login", json={"email": "admin", "password": "admin@123"}
+                  ).status_code
+                  == 200
+              )
+
               print("OK: auth + тикети + пакетен импорт + Facebook работят")
           PY

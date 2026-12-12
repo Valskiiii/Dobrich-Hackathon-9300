@@ -51,8 +51,10 @@ function priceLabel(ev) {
 
 /** Текст на бутона към оригиналната публикация. */
 function sourceLabel(ev) {
+  const url = ev.source_url || "";
   if (isEventim(ev)) return "Купи билети";
-  if (/visit\.dobrich\.bg/i.test(ev.source_url || "")) return "Оригинална публикация";
+  if (/visit\.dobrich\.bg/i.test(url)) return "Оригинална публикация";
+  if (/ycd\.bg/i.test(url)) return "Оригинална публикация";
   return "Отвори в Facebook";
 }
 
